@@ -427,7 +427,7 @@ static void draw_rest(GContext *ctx, int w, int h) {
   }
   const Step *s = program_step(&s_prg, s_cur);
   fmt_target(tg, sizeof tg, s, program_target(&s_prg, s_cur));
-  figure_draw(ctx, GRect(4, 104, 82, 82), exercise_get(s->exercise), e);
+  figure_draw(ctx, GRect(4, 100, 80, 80), exercise_get(s->exercise), e);
   graphics_context_set_text_color(ctx, GColorWhite);
   graphics_draw_text(ctx, step_name(s), fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), GRect(92, 98, w - 94, 52),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);

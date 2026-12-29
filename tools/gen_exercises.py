@@ -142,8 +142,8 @@ def main():
     if len(sys.argv) > 1: sheet(cat, sys.argv[1])
 
 def sheet(cat, path):
-    from PIL import Image, ImageDraw
-    S = 1.5; cols = 4; W = int(110 * S)
+    from PIL import Image, ImageDraw, ImageFont
+    S = 1.5; cols = 3; W = int(110 * S)
     per = 3; rows = (len(cat) + cols - 1) // cols
     im = Image.new('RGB', (cols * per * W // 1, rows * (W + 16)), 'black'); d = ImageDraw.Draw(im)
     for i, e in enumerate(cat):
@@ -151,7 +151,7 @@ def sheet(cat, path):
         for j, fi in enumerate([0, n // 4, n // 2]):
             ox, oy = ((i % cols) * per + j) * W + 6, (i // cols) * (W + 16) + 14
             P = lambda x, y: (ox + x * S, oy + y * S)
-            if j == 0: d.text((ox, oy - 13), e['name'], fill='yellow')
+            if j == 0: d.text((ox, oy - 14), e['name'], fill='yellow', font=ImageFont.load_default(15))
             for p in e['props']: d.line([P(*p[:2]), P(*p[2:])], fill='#666', width=3)
             f = e['frames'][fi]; q = [P(f[2 * a], f[2 * a + 1]) for a in range(13)]
             for base, col in ((8, 'white' if e['front'] else '#888'), (3, 'white')):
