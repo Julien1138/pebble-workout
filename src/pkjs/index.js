@@ -1,0 +1,169 @@
+// Côté téléphone : garde programmes, réglages et historique, sert la page de configuration
+// (embarquée, aucun serveur), et reçoit le journal des séances.
+var pack = require('./pack');
+var defaults = require('./defaults');
+var page = require('./config_html');
+
+var RAW_BUDGET = 1500000;   // caractères de mouvements bruts gardés sur le téléphone
+var PAGE_BUDGET = 400000;   // et transmis à la page pour l'export
+
+function get(key, fallback) {
+  try { var v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; } catch (e) { return fallback; }
+}
+function put(key, value) {
+  try { localStorage.setItem(key, JSON.stringify(value)); return true; }
+  catch (e) { console.log('stockage plein : ' + key); return false; }
+}
+function settings() {
+  var s = get('settings', {}), out = {};
+  for (var k in defaults.settings) out[k] = s[k] === undefined ? defaults.settings[k] : s[k];
+  return out;
+}
+function programs() { return get('programs', defaults.programs); }
+
+// ------------------------------------------------------------- envois vers la montre, un par un
+var queue = [], busy = false;
+function send(msg) { queue.push({ msg: msg, tries: 0 }); pump(); }
+function pump() {
+  if (busy || !queue.length) return;
+  busy = true;
+  var item = queue[0];
+  Pebble.sendAppMessage(item.msg, function() {
+    queue.shift(); busy = false; pump();
+  }, function() {
+    if (++item.tries >= 4) { console.log('envoi abandonné'); queue.shift(); }
+    setTimeout(function() { busy = false; pump(); }, 500);
+  });
+}
+function sendSettings() { send({ SETTINGS: pack.packSettings(settings()) }); }
+function sendPrograms() {
+  var n = 0;
+  programs().slice(0, 16).forEach(function(p) {
+    try { send({ PRG_INDEX: n, PRG_DATA: pack.packProgram(p) }); n++; }
+    catch (e) { console.log('programme ignoré : ' + e.message); }
+  });
+  send({ PRG_COUNT: n });
+}
+
+// ------------------------------------------------------------- journal des séances
+var B64 = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/';
+function toB64(b) {
+  var o = '';
+  for (var i = 0; i < b.length; i += 3) {
+    var v = b[i] << 16 | (b[i + 1] || 0) << 8 | (b[i + 2] || 0);
+    o += B64[v >> 18] + B64[v >> 12 & 63] + (i + 1 < b.length ? B64[v >> 6 & 63] : '=') + (i + 2 < b.length ? B64[v & 63] : '=');
+  }
+  return o;
+}
+function fromB64(s) {
+  var o = [], v = 0, n = 0;
+  for (var i = 0; i < s.length && s[i] !== '='; i++) {
+    v = (v << 6 | B64.indexOf(s[i])) & 0xFFFFFF; n += 6;
+    if (n >= 8) { n -= 8; o.push(v >> n & 255); }
+  }
+  return o;
+}
+
+// Chaque bloc a sa clé : un renvoi de la montre réécrit la même donnée sans doublon.
+function storeBlock(b) {
+  if (get('finished', []).indexOf(b.session) >= 0) return true;  // renvoi tardif d'une séance déjà rangée
+  var ranks = get('ranks_' + b.session, {});
+  var key = 'blk_' + b.session + '_' + b.rank;
+  try { localStorage.setItem(key, toB64(b.data)); }
+  catch (e) {
+    prune(RAW_BUDGET / 4);
+    try { localStorage.setItem(key, toB64(b.data)); } catch (e2) { return false; }
+  }
+  ranks[b.rank] = 1;
+  return put('ranks_' + b.session, ranks) && (!b.last || finish(b.session, ranks));
+}
+
+function finish(id, ranks) {
+  var bytes = [], missing = 0;
+  var last = Math.max.apply(null, Object.keys(ranks).map(Number));
+  for (var r = 0; r <= last; r++) {
+    var part = localStorage.getItem('blk_' + id + '_' + r);
+    if (part === null) missing++; else bytes = bytes.concat(fromB64(part));
+  }
+  var S = pack.parseLog(bytes, false), raw = toB64(bytes);
+  S.id = id;
+  // La courbe cardiaque complète reste dans les données brutes ; le résumé en garde 120 points.
+  var step = Math.ceil(S.hr.length / 120);
+  if (step > 1) S.hr = S.hr.filter(function(x, i) { return i % step === 0; });
+  if (missing) S.error = missing + ' bloc(s) perdu(s)';
+  try { localStorage.setItem('raw_' + id, raw); }
+  catch (e) { prune(RAW_BUDGET / 4); try { localStorage.setItem('raw_' + id, raw); } catch (e2) { S.rawLost = true; } }
+  var list = get('sessions', []).filter(function(x) { return x.id !== id; });
+  if (S.sets.length) list.unshift(S);
+  if (!put('sessions', list.slice(0, 200))) return false;
+  put('finished', [id].concat(get('finished', [])).slice(0, 20));
+  for (var q = 0; q <= last; q++) localStorage.removeItem('blk_' + id + '_' + q);
+  localStorage.removeItem('ranks_' + id);
+  prune(RAW_BUDGET);
+  if (S.sets.length) webhook(S, raw);
+  console.log('séance ' + id + ' reçue : ' + S.sets.length + ' séries, ' + bytes.length + ' octets');
+  return true;
+}
+
+// Au-delà du budget, les mouvements bruts les plus anciens sont effacés ; les résumés restent.
+function prune(budget) {
+  var used = 0;
+  get('sessions', []).forEach(function(s) {
+    var raw = localStorage.getItem('raw_' + s.id);
+    if (raw === null) return;
+    used += raw.length;
+    if (used > budget) localStorage.removeItem('raw_' + s.id);
+  });
+}
+
+function webhook(S, raw) {
+  var url = settings().webhook;
+  if (!/^https?:\/\//.test(url)) return;
+  var x = new XMLHttpRequest();
+  x.open('POST', url);
+  x.setRequestHeader('Content-Type', 'application/json');
+  x.onload = function() { console.log('webhook : ' + x.status); };
+  x.onerror = function() { console.log('webhook injoignable'); };
+  x.send(JSON.stringify({ session: S, raw: raw }));
+}
+
+Pebble.addEventListener('appmessage', function(e) {
+  var p = e.payload;
+  if (!p.LOG_DATA) return;
+  var ok = pack.splitBlocks(p.LOG_DATA).every(storeBlock);
+  // Sans confirmation, la montre garde ses blocs et les renvoie.
+  if (ok) send({ LOG_ACK: p.LOG_ACK });
+});
+
+Pebble.addEventListener('ready', function() {
+  sendSettings();
+  sendPrograms();
+  send({ READY: 1 });
+});
+
+// ------------------------------------------------------------- page de configuration
+Pebble.addEventListener('showConfiguration', function() {
+  var left = PAGE_BUDGET, raws = {}, list = get('sessions', []).slice(0, 60);
+  list.forEach(function(s) {
+    var raw = localStorage.getItem('raw_' + s.id);
+    if (raw && raw.length <= left) { raws[s.id] = raw; left -= raw.length; }
+  });
+  var state = { settings: settings(), programs: programs(), sessions: list, raws: raws };
+  var emulator = !Pebble || Pebble.platform === 'pypkjs';
+  var html = page
+    .replace('"__STATE__"', function() { return JSON.stringify(state).replace(/</g, '\\u003c'); })
+    .replace('__RETURN__', function() { return emulator ? '$$RETURN_TO$$' : 'pebblejs://close#'; });
+  Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
+});
+
+Pebble.addEventListener('webviewclosed', function(e) {
+  if (!e || !e.response || e.response === 'CANCELLED') return;
+  var r;
+  try { r = JSON.parse(decodeURIComponent(e.response)); } catch (x) { console.log('réponse illisible'); return; }
+  if (r.settings) { put('settings', r.settings); sendSettings(); }
+  if (r.programs) { put('programs', r.programs); sendPrograms(); }
+  if (r.deleted && r.deleted.length) {
+    r.deleted.forEach(function(id) { localStorage.removeItem('raw_' + id); });
+    put('sessions', get('sessions', []).filter(function(s) { return r.deleted.indexOf(s.id) < 0; }));
+  }
+});

@@ -1,0 +1,22 @@
+{
+  "name": "pebble-workout",
+  "author": "Julien",
+  "version": "0.1.0",
+  "license": "MIT",
+  "keywords": ["pebble-app"],
+  "private": true,
+  "dependencies": {},
+  "pebble": {
+    "displayName": "Workout",
+    "uuid": "9b083bd0-5700-41bb-8f27-fce32d09b05f",
+    "sdkVersion": "3",
+    "enableMultiJS": true,
+    "targetPlatforms": ["emery"],
+    "watchapp": { "watchface": false },
+    "messageKeys": ["READY", "SETTINGS", "PRG_COUNT", "PRG_INDEX", "PRG_DATA", "LOG_DATA", "LOG_ACK"],
+    "capabilities": ["health", "configurable"],
+    "resources": { "media": [
+      { "type": "bitmap", "name": "MENU_ICON", "file": "images/menu_icon.png", "menuIcon": true }
+    ] }
+  }
+}

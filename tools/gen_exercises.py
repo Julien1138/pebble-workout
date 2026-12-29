@@ -1,0 +1,162 @@
+#!/usr/bin/env python3
+"""Catalogue d'exercices et poses animées -> src/c/exercises_data.h + config/exercises.json.
+
+Boîte 100 x 100, y vers le bas, sol à y=95, personnage de profil tourné vers la droite.
+On décrit hanches, angle du buste, mains et pieds ; coudes et genoux sont calculés (IK à deux
+segments), donc les membres gardent leur longueur pendant tout le mouvement.
+"""
+import json, math, os, sys
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+TORSO, NECK, UARM, FARM, THIGH, SHIN = 26, 10, 14, 14, 20, 20
+
+def polar(o, ang, r):
+    a = math.radians(ang)
+    return (o[0] + r * math.cos(a), o[1] - r * math.sin(a))
+
+def ik(p, t, l1, l2, bend):
+    dx, dy = t[0] - p[0], t[1] - p[1]
+    d = math.hypot(dx, dy) or 1e-6
+    r = max(abs(l1 - l2) + .01, min(d, l1 + l2 - .01))
+    ux, uy = dx / d, dy / d
+    a = (l1 * l1 - l2 * l2 + r * r) / (2 * r)
+    h = math.sqrt(max(0, l1 * l1 - a * a))
+    return ((p[0] + ux * a + uy * h * bend, p[1] + uy * a - ux * h * bend),
+            (p[0] + ux * r, p[1] + uy * r))
+
+def K(hip, tor, **k):
+    """hands/feet absolus, ou hp/fp = (angle, distance) depuis cou/hanches, ou hrel dans l'axe du buste.
+    Suffixe 2 = membre éloigné (par défaut identique au membre proche)."""
+    return dict(hip=hip, tor=tor, **k)
+
+def solve(k, s, front):
+    hip = k['hip']; neck = polar(hip, k['tor'], TORSO * s)
+    head = polar(neck, k.get('head', k['tor']), NECK * s)
+    out = [head, neck, hip]
+    for side in ('', '2'):
+        g = lambda n, d=None: k.get(n + side, k.get(n, d)) if side else k.get(n, d)
+        mir = front and side and not any(n + '2' in k for n in ('hands', 'feet'))
+        if 'hp' in k: hand = polar(neck, *g('hp'))
+        elif 'hrel' in k:
+            al, pe = g('hrel'); a = math.radians(k['tor'])
+            hand = (neck[0] + al * math.cos(a) + pe * math.sin(a), neck[1] - al * math.sin(a) + pe * math.cos(a))
+        else: hand = g('hands')
+        foot = polar(hip, *g('fp')) if 'fp' in k else g('feet')
+        el, ha = ik(neck, hand, UARM * s, FARM * s, g('eb', -1))
+        kn, fo = ik(hip, foot, THIGH * s, SHIN * s, g('kb', 1))
+        t = g('toe', (-4, 2) if front else (7, 1)); to = (fo[0] + t[0], fo[1] + t[1])
+        limb = [el, ha, kn, fo, to]
+        if mir: limb = [(100 - x, y) for x, y in limb]
+        out += limb
+    return out
+
+def mix(a, b, t):
+    if isinstance(a, tuple): return tuple(mix(x, y, t) for x, y in zip(a, b))
+    return a + (b - a) * t
+
+def frames(e):
+    keys, n = e['keys'], e.get('n', 12)
+    if len(keys) == 1: n = 1
+    res = []
+    for i in range(n):
+        u = i * len(keys) / n; j = int(u); t = u - j
+        if not e.get('linear'): t = (1 - math.cos(math.pi * t)) / 2
+        a, b = keys[j], keys[(j + 1) % len(keys)]
+        k = {q: mix(a[q], b.get(q, a[q]), t) for q in a}
+        pts = solve(k, e.get('s', 1), e.get('front', False))
+        res.append([max(-20, min(120, round(v))) for p in pts for v in p])
+    return res
+
+def plank(foot, ang, hand, **k):
+    hip = polar(foot, ang, 40)
+    k.setdefault('toe', (2, 5))
+    return K(hip, ang, hands=hand, feet=foot, **k)
+
+FLOOR = (0, 97, 100, 97)
+RUN = [(64, 87), (49, 93), (27, 85), (40, 73)]
+WALK = [(62, 91), (50, 94), (36, 91), (45, 87)]
+def gait(L, hip, tor, arms):
+    toes = [(6, -3), (7, 1), (3, 6), (3, 6)]
+    return [K(hip if i % 2 else (hip[0], hip[1] + 1), tor, feet=L[i], feet2=L[(i + 2) % 4], toe=toes[i], toe2=toes[(i + 2) % 4],
+              hands=arms[i], hands2=arms[(i + 2) % 4]) for i in range(4)]
+squat_up = K((49, 54), 88, hands=(76, 32), feet=(50, 93))
+squat_dn = K((33, 73), 58, hands=(74, 50), feet=(50, 93))
+hold_sq = K((36, 74), -8, hands=(66, 94), feet=(50, 93), head=20)
+top = plank((13, 88), 20, (74, 95))
+row = lambda a: plank((10, 92), a, (66, 45), toe=(0, -7), head=a)
+BAR = (14, 13, 86, 13)
+
+# (id, nom, groupe, mode par défaut, période ms, description)
+R, T, D = 'reps', 'time', 'dist'
+EX = [
+ (1, "Pompes", "Poussée", R, 1800, dict(keys=[top, plank((13, 88), 2, (74, 95))])),
+ (2, "Pompes diamant", "Poussée", R, 1900, dict(keys=[plank((13, 88), 21, (68, 95)), plank((13, 88), 2, (68, 95))])),
+ (3, "Pompes déclinées", "Poussée", R, 1900, dict(keys=[plank((12, 72), 4, (76, 95)), plank((12, 72), -13, (74, 95))], props=[(2, 79, 20, 79), (4, 79, 4, 96), (18, 79, 18, 96)])),
+ (4, "Pompes piquées", "Poussée", R, 2000, dict(keys=[K((46, 55), -42, hands=(80, 94), feet=(29, 90), toe=(3, 4)), K((50, 58), -52, hands=(80, 94), feet=(29, 90), toe=(3, 4))])),
+ (5, "Dips", "Poussée", R, 2000, dict(keys=[K((47, 50), 86, hands=(50, 51), feet=(35, 80), toe=(-4, 5)), K((43, 66), 68, hands=(50, 51), feet=(31, 93), toe=(-6, 2))], props=[(30, 52, 70, 52), (66, 52, 66, 96)])),
+ (6, "Pompes en équilibre", "Poussée", R, 2200, dict(keys=[K((50, 41), -90, hands=(52, 94), feet=(52, 2), toe=(3, -4)), K((50, 52), -90, hands=(57, 94), feet=(54, 13), toe=(3, -4))], props=[(62, 0, 62, 96)])),
+ (10, "Tractions", "Tirage", R, 2200, dict(front=True, keys=[K((50, 63), 90, hands=(34, 13), feet=(46, 104), eb=1, kb=-1, toe=(-2, 4)), K((50, 45), 90, hands=(34, 13), feet=(46, 86), eb=1, kb=-1, toe=(-2, 4))], props=[BAR], nofloor=1)),
+ (11, "Tractions supination", "Tirage", R, 2200, dict(keys=[K((49, 65), 88, hands=(56, 12), feet=(36, 95), toe=(-6, 3)), K((45, 47), 82, hands=(56, 12), feet=(32, 77), toe=(-6, 3))], props=[(48, 11, 66, 11)], nofloor=1)),
+ (12, "Rowing inversé", "Tirage", R, 2000, dict(keys=[row(18), row(35)], props=[(60, 44, 72, 44), (66, 44, 66, 96)])),
+ (13, "Muscle-up", "Tirage", R, 3200, dict(s=.76, n=16, keys=[K((47, 78), 86, hands=(54, 38), feet=(38, 101), toe=(-4, 4)), K((42, 60), 74, hands=(54, 38), feet=(36, 86), toe=(-4, 4)), K((50, 38), 82, hands=(54, 38), feet=(44, 66), toe=(-3, 5)), K((42, 60), 74, hands=(54, 38), feet=(36, 86), toe=(-4, 4))], props=[(46, 38, 64, 38)], nofloor=1)),
+ (14, "Suspension", "Tirage", T, 0, dict(front=True, keys=[K((50, 63), 90, hands=(34, 13), feet=(46, 104), eb=1, kb=-1, toe=(-2, 4))], props=[BAR], nofloor=1)),
+ (20, "Squats", "Jambes", R, 2200, dict(keys=[squat_up, squat_dn])),
+ (21, "Squats sautés", "Jambes", R, 1900, dict(n=14, keys=[squat_dn, K((49, 42), 88, hands=(40, 38), feet=(50, 81), toe=(4, 6))])),
+ (22, "Fentes", "Jambes", R, 2200, dict(keys=[K((48, 58), 90, hands=(51, 54), feet=(69, 93), feet2=(24, 90), toe2=(3, 5)), K((48, 72), 90, hands=(51, 68), feet=(69, 93), feet2=(24, 90), toe2=(3, 5))])),
+ (23, "Squat bulgare", "Jambes", R, 2300, dict(keys=[K((49, 57), 86, hands=(52, 53), feet=(60, 93), feet2=(16, 70), toe2=(-6, 2)), K((44, 73), 78, hands=(47, 69), feet=(60, 93), feet2=(16, 70), toe2=(-6, 2))], props=[(4, 75, 24, 75), (6, 75, 6, 96), (22, 75, 22, 96)])),
+ (24, "Pistol squat", "Jambes", R, 2600, dict(keys=[K((45, 54), 88, hands=(72, 32), feet=(46, 93), feet2=(66, 87), toe2=(5, -5)), K((32, 78), 54, hands=(74, 55), feet=(46, 93), feet2=(71, 80), toe2=(2, -7))])),
+ (25, "Pont fessier", "Jambes", R, 2000, dict(keys=[K((47, 91), 180, hands=(46, 94), feet=(74, 93), head=175, eb=1), K((46, 75), 213, hands=(46, 94), feet=(74, 93), head=175, eb=1)])),
+ (26, "Mollets", "Jambes", R, 1600, dict(keys=[K((50, 53), 90, hands=(51, 56), feet=(50, 92), toe=(8, 3)), K((53, 44), 90, hands=(54, 47), feet=(53, 83), toe=(5, 12))])),
+ (27, "Chaise", "Jambes", T, 0, dict(keys=[K((31, 72), 90, hands=(48, 66), feet=(51, 93))], props=[(23, 25, 23, 96)])),
+ (30, "Gainage", "Gainage", T, 0, dict(keys=[plank((10, 88), 11, (86, 93))])),
+ (31, "Gainage latéral", "Gainage", T, 0, dict(keys=[plank((10, 90), 13, (86, 94), hands2=(74, 46))])),
+ (32, "Hollow hold", "Gainage", T, 0, dict(keys=[K((51, 91), 162, hp=(150, 27), fp=(14, 40), toe=(6, -3))])),
+ (33, "L-sit", "Gainage", T, 0, dict(keys=[K((41, 80), 90, hands=(44, 82), feet=(81, 76), toe=(3, -6))], props=[(37, 83, 52, 83), (39, 83, 39, 96), (50, 83, 50, 96)])),
+ (34, "Superman", "Gainage", R, 2200, dict(keys=[K((46, 91), 0, hp=(0, 27), fp=(180, 40), toe=(-6, 1)), K((46, 91), 22, hp=(24, 27), fp=(164, 40), toe=(-6, -1))])),
+ (35, "Équilibre", "Gainage", T, 0, dict(keys=[K((50, 41), -90, hands=(50, 94), feet=(50, 2), toe=(1, -5))])),
+ (40, "Abdos", "Abdos", R, 2200, dict(keys=[K((50, 91), 176, hrel=(9, -6), feet=(80, 92), eb=1), K((50, 91), 66, hrel=(9, -6), feet=(80, 92), eb=1)])),
+ (41, "Relevés de jambes", "Abdos", R, 2400, dict(keys=[K((50, 65), 90, hands=(50, 12), fp=(-90, 34), toe=(3, 5)), K((49, 65), 90, hands=(50, 12), fp=(2, 40), toe=(3, -6))], props=[(38, 11, 62, 11)], nofloor=1)),
+ (42, "Relevés de genoux", "Abdos", R, 2000, dict(keys=[K((50, 65), 90, hands=(50, 12), feet=(48, 100), toe=(3, 5)), K((48, 65), 88, hands=(50, 12), feet=(62, 78), toe=(5, 3))], props=[(38, 11, 62, 11)], nofloor=1)),
+ (43, "Mountain climbers", "Cardio", T, 900, dict(n=8, keys=[plank((13, 88), 20, (74, 95), feet2=(50, 90), toe2=(4, 4)), dict(plank((13, 88), 20, (74, 95), feet2=(13, 88), toe2=(2, 5)), feet=(50, 90), toe=(4, 4))])),
+ (50, "Burpees", "Cardio", R, 3400, dict(n=20, keys=[squat_up, hold_sq, top, hold_sq, K((50, 45), 90, hands=(54, 0), feet=(50, 84), toe=(4, 6), eb=1)])),
+ (51, "Jumping jacks", "Cardio", T, 1100, dict(front=True, keys=[K((50, 54), 90, hp=(255, 27), feet=(47, 93), kb=-1), K((50, 56), 90, hp=(110, 27), feet=(33, 92), kb=-1)])),
+ (52, "Montées de genoux", "Cardio", T, 800, dict(n=8, keys=[K((49, 54), 88, feet=(60, 68), feet2=(50, 93), hands=(42, 50), hands2=(66, 36), toe=(5, 4)), K((49, 54), 88, feet=(50, 93), feet2=(60, 68), hands=(66, 36), hands2=(42, 50), toe2=(5, 4), toe=(7, 1))])),
+ (60, "Course", "Course", T, 760, dict(linear=1, keys=gait(RUN, (49, 53), 80, [(38, 47), (50, 48), (70, 37), (52, 48)]))),
+ (61, "Course rapide", "Course", D, 560, dict(linear=1, keys=gait([(70, 84), (49, 93), (21, 82), (38, 68)], (48, 53), 74, [(34, 46), (50, 48), (74, 33), (54, 46)]))),
+ (62, "Marche", "Course", T, 1200, dict(linear=1, keys=gait(WALK, (50, 54), 89, [(40, 54), (50, 56), (60, 52), (50, 56)]))),
+ (0, "Autre exercice", "Autre", R, 2200, dict(keys=[K((50, 54), 90, hands=(56, 54), feet=(50, 93)), K((50, 54), 90, hands=(62, 30), feet=(50, 93))])),
+]
+
+def main():
+    cat = []
+    c = ['// Généré par tools/gen_exercises.py. Ne pas modifier à la main.', '#pragma once', '#include "exercises.h"', '']
+    table = []
+    for id_, name, group, mode, period, e in EX:
+        fr = frames(e); props = list(e.get('props', [])) + ([] if e.get('nofloor') else [FLOOR])
+        cat.append(dict(id=id_, name=name, group=group, mode=mode, period=period, front=bool(e.get('front')), scale=e.get('s', 1), props=props, frames=fr))
+        c.append('static const int8_t F%d[][FIG_COORDS] = {%s};' % (id_, ','.join('{%s}' % ','.join(map(str, f)) for f in fr)))
+        c.append('static const int8_t P%d[][4] = {%s};' % (id_, ','.join('{%d,%d,%d,%d}' % p for p in props)))
+        table.append('  {%d, "%s", %d, %d, %d, %d, %d, %d, F%d, P%d},' % (id_, name, group == 'Course', bool(e.get('front')), round(7 * e.get('s', 1)), len(fr), len(props), period, id_, id_))
+    c += ['', 'static const Exercise EXERCISES[] = {'] + table + ['};', '']
+    open(f'{ROOT}/src/c/exercises_data.h', 'w').write('\n'.join(c))
+    json.dump(cat, open(f'{ROOT}/config/exercises.json', 'w'), ensure_ascii=False, separators=(',', ':'))
+    if len(sys.argv) > 1: sheet(cat, sys.argv[1])
+
+def sheet(cat, path):
+    from PIL import Image, ImageDraw
+    S = 1.5; cols = 4; W = int(110 * S)
+    per = 3; rows = (len(cat) + cols - 1) // cols
+    im = Image.new('RGB', (cols * per * W // 1, rows * (W + 16)), 'black'); d = ImageDraw.Draw(im)
+    for i, e in enumerate(cat):
+        n = len(e['frames'])
+        for j, fi in enumerate([0, n // 4, n // 2]):
+            ox, oy = ((i % cols) * per + j) * W + 6, (i // cols) * (W + 16) + 14
+            P = lambda x, y: (ox + x * S, oy + y * S)
+            if j == 0: d.text((ox, oy - 13), e['name'], fill='yellow')
+            for p in e['props']: d.line([P(*p[:2]), P(*p[2:])], fill='#666', width=3)
+            f = e['frames'][fi]; q = [P(f[2 * a], f[2 * a + 1]) for a in range(13)]
+            for base, col in ((8, 'white' if e['front'] else '#888'), (3, 'white')):
+                d.line([q[1], q[base], q[base + 1]], fill=col, width=5); d.line([q[2], q[base + 2], q[base + 3], q[base + 4]], fill=col, width=5)
+            d.line([q[1], q[2]], fill='white', width=6); r = 7 * S * e['scale']
+            d.ellipse([q[0][0] - r, q[0][1] - r, q[0][0] + r, q[0][1] + r], fill='orange')
+    im.save(path)
+main()
