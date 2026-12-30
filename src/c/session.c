@@ -1,5 +1,4 @@
 #include "session.h"
-#include "codec.h"
 #include "comm.h"
 #include "figure.h"
 #include "log_store.h"
@@ -51,7 +50,12 @@ static uint32_t s_hr_at, s_hr_alert_at;
 static uint32_t s_hr_sum, s_hr_n, s_set_hr_sum, s_set_hr_n;
 static uint8_t s_hr_max, s_set_hr_max;
 static bool s_accel;
-static bool s_gps = true;  // maquette : la réception du GPS reste à écrire
+static bool s_link;          // téléphone disponible, selon le dernier relevé écrit
+
+static uint32_t s_run;       // numéro de la course dans la trace GPS du téléphone
+static bool s_gps, s_gps_used;
+static int32_t s_gps_base;   // distance déjà parcourue quand le GPS a pris le relais
+static int32_t s_ped, s_ped_ref;
 
 static int32_t s_steps0, s_dist0;
 static uint16_t s_set_steps, s_set_dist;
@@ -77,24 +81,19 @@ static uint16_t now_s(void) { return now_ms() / 1000; }
 
 // ---------------------------------------------------------------- journal
 
-static uint8_t s_rec[80 + CODEC_MAX_BYTES(RATE)];
-static uint16_t s_rn;
-static void r8(uint8_t v) { s_rec[s_rn++] = v; }
-static void r16(uint16_t v) { r8(v); r8(v >> 8); }
-static void r32(uint32_t v) { r16(v); r16(v >> 16); }
-static void rstr(const char *s) {
-  uint8_t n = strlen(s);
-  r8(n);
-  memcpy(s_rec + s_rn, s, n);
-  s_rn += n;
-}
-static void rec(uint8_t type) { s_rn = 0; r8(type); }
-static void rec_end(void) { log_write(s_rec, s_rn); }
+static workout_Event s_ev;  // trop gros pour la pile
+
+#define EVENT(field) (s_ev = (workout_Event){.which_kind = workout_Event_##field##_tag}, &s_ev.kind.field)
+static void write_event(void) { log_event(&s_ev); }
+
+// Capteurs (mouvements, courbe du cœur, trace) : seulement si le téléphone est là pour les recevoir.
+static bool sensors_ok(void) { return comm_phone_ok() && log_has_room_for_sensors(); }
 
 static void commit_label(void) {
   if (!s_editable) return;
   s_editable = false;
-  rec(LOG_LABEL); r16(s_done); rec_end();
+  EVENT(reps)->count = s_done;
+  write_event();
   s_last_reps = s_done;
   s_tot_reps += s_done;
 }
@@ -116,14 +115,19 @@ static void countdown_cue(uint32_t left_ms) {
 // ---------------------------------------------------------------- capteurs
 
 static void accel_cb(AccelData *d, uint32_t n) {
-  if (s_phase != PH_WORK || s_paused || !log_has_room_for_acc()) return;
-  Acc3 a[RATE];
+  if (s_phase != PH_WORK || s_paused || !n || !sensors_ok()) return;
   if (n > RATE) n = RATE;
-  if (!n) return;
-  for (uint32_t i = 0; i < n; i++) a[i] = (Acc3){d[i].x, d[i].y, d[i].z};
-  rec(LOG_ACC); r8(n); r8(RATE); r32(now_ms());
-  s_rn += codec_encode(a, n, s_rec + s_rn);
-  rec_end();
+  workout_AccelBatch *b = EVENT(accel);
+  b->end_ms = now_ms();
+  b->rate = RATE;
+  int32_t x = 0, y = 0, z = 0;
+  for (uint32_t i = 0; i < n; i++) {
+    b->deltas[b->deltas_count++] = d[i].x - x;
+    b->deltas[b->deltas_count++] = d[i].y - y;
+    b->deltas[b->deltas_count++] = d[i].z - z;
+    x = d[i].x; y = d[i].y; z = d[i].z;
+  }
+  write_event();
 }
 
 static void accel_set(bool on) {
@@ -149,9 +153,12 @@ static bool hr_ok(void) { return s_hr && wall_ms() - s_hr_at < HR_STALE_S * 1000
 
 static bool is_run(const Step *s) { return exercise_get(s->exercise)->cardio || s->mode == MODE_DIST; }
 
+// Le GPS du téléphone décide de sa partie du parcours, le podomètre comble le reste
+// (avant le premier point, sans téléphone, liaison perdue). La distance ne recule jamais.
 static void update_distance(void) {
 #ifdef MAQUETTE
   s_set_dist = phase_ms() / 270;
+  s_gps = true;
   return;
 #endif
   int32_t st = health_service_sum_today(HealthMetricStepCount) - s_steps0;
@@ -159,8 +166,29 @@ static void update_distance(void) {
   // Les compteurs repartent de zéro à minuit : on garde alors la dernière valeur connue.
   if (st >= s_set_steps) s_set_steps = st;
   else s_steps0 = health_service_sum_today(HealthMetricStepCount) - s_set_steps;
-  if (di >= s_set_dist) s_set_dist = di;
-  else s_dist0 = health_service_sum_today(HealthMetricWalkedDistanceMeters) - s_set_dist;
+  if (di >= s_ped) s_ped = di;
+  else s_dist0 = health_service_sum_today(HealthMetricWalkedDistanceMeters) - s_ped;
+
+  uint32_t g;
+  int32_t d = s_set_dist;
+  s_gps = comm_gps_distance(s_run, &g);
+  if (s_gps) {
+    if (!s_gps_used) { s_gps_used = true; s_gps_base = d - (int32_t)g; }
+    if (s_gps_base + (int32_t)g > d) d = s_gps_base + (int32_t)g;
+  } else {
+    d += s_ped - s_ped_ref;
+  }
+  s_ped_ref = s_ped;
+  s_set_dist = d > 65535 ? 65535 : d;
+}
+
+// Règle le GPS du téléphone sur la phase en cours. Pendant un repos avant une course, il cherche
+// déjà les satellites, pour que la trace commence au départ.
+static void sync_gps(void) {
+  workout_GpsMode m = workout_GpsMode_OFF;
+  if (g_settings.gps && s_phase != PH_SUMMARY && !s_final && is_run(program_step(&s_prg, s_cur)))
+    m = s_phase == PH_WORK && !s_paused ? workout_GpsMode_ON : workout_GpsMode_WARM;
+  comm_gps((uint32_t)s_t0_s, s_run, m);
 }
 
 // ---------------------------------------------------------------- déroulé
@@ -171,14 +199,18 @@ static void start_phase(Phase p) {
   s_last_cue = -1;
 }
 
-static void enter_summary(uint8_t status) {
+static void enter_summary(bool interrupted) {
   commit_label();
   accel_set(false);
   s_tot_ms = now_ms();
-  rec(LOG_END); r16(now_s()); r8(status); rec_end();
+  workout_End *e = EVENT(end);
+  e->t = now_s();
+  e->interrupted = interrupted;
+  write_event();
   log_close();
   health_service_set_heart_rate_sample_period(0);
   start_phase(PH_SUMMARY);
+  sync_gps();
   comm_kick();
 }
 
@@ -186,6 +218,7 @@ static void enter_rest(uint32_t ms) {
   s_rest_ms = ms;
   s_entry = s_editable;
   start_phase(PH_REST);
+  sync_gps();
 }
 
 static void enter_work(void) {
@@ -198,12 +231,25 @@ static void enter_work(void) {
   start_phase(PH_WORK);
   s_set_hr_sum = s_set_hr_n = s_set_hr_max = 0;
   s_set_steps = s_set_dist = 0;
+  s_ped = s_ped_ref = 0;
+  s_gps = s_gps_used = false;
   s_steps0 = health_service_sum_today(HealthMetricStepCount);
   s_dist0 = health_service_sum_today(HealthMetricWalkedDistanceMeters);
-  rec(LOG_SET);
-  r16(now_s()); r8(st->exercise); r8(st->mode); r16(program_target(&s_prg, s_cur));
-  r8(s_cur.block); r8(s_cur.step); r8(s_cur.round + 1); r8(b->rounds); r8(st->weight); rstr(st->name);
-  rec_end();
+  if (is_run(st)) s_run++;
+  workout_SetStart *e = EVENT(set_start);
+  e->t = now_s();
+  e->exercise = st->exercise;
+  e->mode = (workout_Mode)st->mode;
+  e->target = program_target(&s_prg, s_cur);
+  e->block = s_cur.block;
+  e->step = s_cur.step;
+  e->round = s_cur.round + 1;
+  e->rounds = b->rounds;
+  e->weight = st->weight;
+  e->run = is_run(st) ? s_run : 0;
+  strcpy(e->name, st->name);
+  write_event();
+  sync_gps();
   // Une longue course remplirait la mémoire sans servir au comptage des répétitions.
   accel_set(g_settings.record && !is_run(st));
   vibe_long();
@@ -215,12 +261,15 @@ static bool can_undo(void) { return s_phase == PH_WORK && s_undo && phase_ms() <
 // et les répétitions de la série précédente redeviennent modifiables.
 static void undo_start(void) {
   accel_set(false);
-  rec(LOG_CANCEL); rec_end();
+  (void)EVENT(cancel);
+  write_event();
+  if (is_run(program_step(&s_prg, s_cur))) comm_gps_cancel(s_run);
   s_editable = s_undo_editable;
   if (s_editable) s_tot_reps -= s_done;  // s_entry inchangé : on revient à l'écran quitté
   start_phase(PH_REST);
   if (s_rest_ms != NO_COUNTDOWN && now_ms() - s_undo_start + 3000 < s_rest_ms) s_phase_start = s_undo_start;
   else s_rest_ms = NO_COUNTDOWN;
+  sync_gps();
 }
 
 static void finish_set(bool skipped) {
@@ -235,11 +284,17 @@ static void finish_set(bool skipped) {
     default: s_done = (ms + 500) / 1000; break;
   }
   if (st->mode == MODE_TIME && target && s_done > target) s_done = target;
-  rec(LOG_SETEND);
-  r16(now_s()); r16(skipped ? 0 : s_done); r16((ms + 500) / 1000);
-  r8(s_set_hr_n ? s_set_hr_sum / s_set_hr_n : 0); r8(s_set_hr_max);
-  r16(s_set_steps); r16(s_set_dist); r8(skipped);
-  rec_end();
+  workout_SetResult *r = EVENT(set_result);
+  r->t = now_s();
+  r->actual = skipped ? 0 : s_done;
+  r->duration_s = (ms + 500) / 1000;
+  r->hr_avg = s_set_hr_n ? s_set_hr_sum / s_set_hr_n : 0;
+  r->hr_max = s_set_hr_max;
+  r->steps = s_set_steps;
+  r->distance_m = s_set_dist;
+  r->skipped = skipped;
+  r->gps = s_gps_used;
+  write_event();
   s_tot_dist += s_set_dist;
   if (!skipped) s_tot_sets++;
   s_editable = st->mode == MODE_REPS && !skipped;
@@ -252,7 +307,7 @@ static void finish_set(bool skipped) {
       s_final = true;
       enter_rest(NO_COUNTDOWN);
     } else {
-      enter_summary(0);
+      enter_summary(false);
     }
     return;
   }
@@ -264,6 +319,13 @@ static void finish_set(bool skipped) {
 
 static void second(void) {
   uint16_t t = now_s();
+  if (comm_phone_ok() != s_link) {
+    s_link = !s_link;
+    workout_Link *l = EVENT(link);
+    l->t = t;
+    l->phone = s_link;
+    write_event();
+  }
 #ifdef MAQUETTE
   s_hr = 143 + t % 6;
   s_hr_at = wall_ms();
@@ -275,7 +337,12 @@ static void second(void) {
       s_set_hr_sum += s_hr; s_set_hr_n++;
       if (s_hr > s_set_hr_max) s_set_hr_max = s_hr;
     }
-    if (t % HR_LOG_S == 0) { rec(LOG_HR); r16(t); r8(s_hr); rec_end(); }
+    if (t % HR_LOG_S == 0 && sensors_ok()) {
+      workout_HeartRate *h = EVENT(heart_rate);
+      h->t = t;
+      h->bpm = s_hr;
+      write_event();
+    }
     if (g_settings.hr_alert && s_hr >= g_settings.hr_alert &&
         (!s_hr_alert_at || wall_ms() - s_hr_alert_at > HR_ALERT_GAP_S * 1000)) {
       s_hr_alert_at = wall_ms();
@@ -284,10 +351,15 @@ static void second(void) {
   }
   if (s_phase == PH_WORK && is_run(program_step(&s_prg, s_cur))) {
     update_distance();
-    if (t % RUN_LOG_S == 0) { rec(LOG_RUN); r16(t); r16(s_set_steps); r16(s_set_dist); rec_end(); }
+    if (t % RUN_LOG_S == 0 && sensors_ok()) {
+      workout_RunPoint *p = EVENT(run_point);
+      p->t = t;
+      p->steps = s_set_steps;
+      p->distance_m = s_set_dist;
+      write_event();
+    }
   }
   log_service();
-  comm_kick();
 }
 
 static void frame(void *ctx) {
@@ -329,12 +401,13 @@ static void set_paused(bool p) {
     s_pause_total += wall_ms() - s_pause_start;
     s_paused = false;
   }
+  sync_gps();
 }
 
 static void skip(void) {
   if (s_phase == PH_WORK) { finish_set(true); return; }
   commit_label();
-  if (s_final || !program_next(&s_prg, &s_cur)) enter_summary(0);
+  if (s_final || !program_next(&s_prg, &s_cur)) enter_summary(false);
   else enter_rest(g_settings.prep_s * 1000);
 }
 
@@ -629,7 +702,7 @@ static void on_select(ClickRecognizerRef r, void *ctx) {
   if (s_phase == PH_SUMMARY) window_stack_pop(true);
   else if (s_paused) set_paused(false);
   else if (s_phase == PH_WORK) { vibe_short(); finish_set(false); }
-  else if (s_final) enter_summary(0);
+  else if (s_final) enter_summary(false);
   else if (s_entry) s_entry = false;  // le chrono de repos continue
   else enter_work();
   layer_mark_dirty(s_layer);
@@ -662,7 +735,7 @@ static void on_down(ClickRecognizerRef r, void *ctx) {
         enter_rest(NO_COUNTDOWN);
       }
     }
-    if (s_phase != PH_SUMMARY && !(s_final && s_editable)) enter_summary(1);
+    if (s_phase != PH_SUMMARY && !(s_final && s_editable)) enter_summary(true);
   } else if (s_phase == PH_REST && s_entry && s_done > 0) {
     s_done--;
   }
@@ -704,7 +777,12 @@ static void load(Window *w) {
   s_tot_sets = 0;
 
   log_open((uint32_t)s_t0_s);
-  rec(LOG_START); r8(1); r32((uint32_t)s_t0_s); rstr(s_prg.name); rec_end();
+  workout_Start *st = EVENT(start);
+  st->unix_time = s_t0_s;
+  strcpy(st->name, s_prg.name);
+  write_event();
+  s_link = false;
+  s_run = 0;
   health_service_events_subscribe(health_cb, NULL);
   health_service_set_heart_rate_sample_period(1);
   program_first(&s_prg, &s_cur);
@@ -713,7 +791,7 @@ static void load(Window *w) {
 }
 
 static void unload(Window *w) {
-  if (s_phase != PH_SUMMARY) enter_summary(1);  // l'app se ferme en pleine séance
+  if (s_phase != PH_SUMMARY) enter_summary(true);  // l'app se ferme en pleine séance
   if (s_timer) app_timer_cancel(s_timer);
   s_timer = NULL;
   health_service_events_unsubscribe();

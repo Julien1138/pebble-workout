@@ -101,7 +101,7 @@ static void window_unload(Window *w) {
 }
 
 static void tick(struct tm *t, TimeUnits u) {
-  comm_kick();
+  comm_service();
   if (window_stack_get_top_window() == s_window) layer_mark_dirty(menu_layer_get_layer(s_menu));
 }
 

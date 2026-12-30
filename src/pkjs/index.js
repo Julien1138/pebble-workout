@@ -1,8 +1,10 @@
 // Côté téléphone : garde programmes, réglages et historique, sert la page de configuration
 // (embarquée, aucun serveur), et reçoit le journal des séances.
+var pb = require('./lib/proto');
 var pack = require('./pack');
 var defaults = require('./defaults');
 var page = require('./config_html');
+var gps = require('./gps')(localStorage, navigator.geolocation, sendGps, Date.now);
 
 var RAW_BUDGET = 1500000;   // caractères de mouvements bruts gardés sur le téléphone
 var PAGE_BUDGET = 400000;   // et transmis à la page pour l'export
@@ -23,7 +25,13 @@ function programs() { return get('programs', defaults.programs); }
 
 // ------------------------------------------------------------- envois vers la montre, un par un
 var queue = [], busy = false;
-function send(msg) { queue.push({ msg: msg, tries: 0 }); pump(); }
+function send(msg) { queue.push({ msg: { PB: pb.encode('ToWatch', msg) }, tries: 0 }); pump(); }
+// Une distance encore en attente est périmée dès qu'une nouvelle arrive.
+function sendGps(msg) {
+  queue = queue.filter(function(q, i) { return !q.gps || (busy && i === 0); });
+  queue.push({ msg: { PB: pb.encode('ToWatch', msg) }, tries: 3, gps: true });
+  pump();
+}
 function pump() {
   if (busy || !queue.length) return;
   busy = true;
@@ -35,14 +43,14 @@ function pump() {
     setTimeout(function() { busy = false; pump(); }, 500);
   });
 }
-function sendSettings() { send({ SETTINGS: pack.packSettings(settings()) }); }
+function sendSettings() { send({ settings: pack.settingsMessage(settings()) }); }
 function sendPrograms() {
   var n = 0;
   programs().slice(0, 16).forEach(function(p) {
-    try { send({ PRG_INDEX: n, PRG_DATA: pack.packProgram(p) }); n++; }
+    try { send({ program: { index: n, program: pack.packProgram(p) } }); n++; }
     catch (e) { console.log('programme ignoré : ' + e.message); }
   });
-  send({ PRG_COUNT: n });
+  send({ program_count: n });
 }
 
 // ------------------------------------------------------------- journal des séances
@@ -83,7 +91,7 @@ function finish(id, ranks) {
   var last = Math.max.apply(null, Object.keys(ranks).map(Number));
   for (var r = 0; r <= last; r++) {
     var part = localStorage.getItem('blk_' + id + '_' + r);
-    if (part === null) missing++; else bytes = bytes.concat(fromB64(part));
+    if (part === null) missing++; else { part = fromB64(part); for (var k = 0; k < part.length; k++) bytes.push(part[k]); }
   }
   var S = pack.parseLog(bytes, false), raw = toB64(bytes);
   S.id = id;
@@ -100,6 +108,7 @@ function finish(id, ranks) {
   for (var q = 0; q <= last; q++) localStorage.removeItem('blk_' + id + '_' + q);
   localStorage.removeItem('ranks_' + id);
   prune(RAW_BUDGET);
+  gps.flush();
   console.log('séance ' + id + ' reçue : ' + S.sets.length + ' séries, ' + bytes.length + ' octets');
   return true;
 }
@@ -116,27 +125,30 @@ function prune(budget) {
 }
 
 Pebble.addEventListener('appmessage', function(e) {
-  var p = e.payload;
-  if (!p.LOG_DATA) return;
-  var ok = pack.splitBlocks(p.LOG_DATA).every(storeBlock);
+  var m;
+  if (!e.payload.PB) return;
+  try { m = pb.decode('ToPhone', e.payload.PB); } catch (x) { console.log('paquet illisible : ' + x.message); return; }
+  if (m.gps) gps.request(m.gps);
   // Sans confirmation, la montre garde ses blocs et les renvoie.
-  if (ok) send({ LOG_ACK: p.LOG_ACK });
+  if (m.chunks.length && m.chunks.every(storeBlock)) send({ ack: m.seq });
 });
 
 Pebble.addEventListener('ready', function() {
   sendSettings();
   sendPrograms();
-  send({ READY: 1 });
+  send({ ready: true });
 });
 
 // ------------------------------------------------------------- page de configuration
 Pebble.addEventListener('showConfiguration', function() {
-  var left = PAGE_BUDGET, raws = {}, list = get('sessions', []).slice(0, 60);
+  var left = PAGE_BUDGET, raws = {}, tracks = {}, list = get('sessions', []).slice(0, 60);
   list.forEach(function(s) {
     var raw = localStorage.getItem('raw_' + s.id);
     if (raw && raw.length <= left) { raws[s.id] = raw; left -= raw.length; }
+    var t = s.sets.some(function(x) { return x.run; }) ? gps.points(s.id) : [];
+    if (t.length && t.length * 45 <= left) { tracks[s.id] = t; left -= t.length * 45; }
   });
-  var state = { settings: settings(), programs: programs(), sessions: list, raws: raws };
+  var state = { settings: settings(), programs: programs(), sessions: list, raws: raws, tracks: tracks };
   var emulator = !Pebble || Pebble.platform === 'pypkjs';
   var html = page
     .replace('"__STATE__"', function() { return JSON.stringify(state).replace(/</g, '\\u003c'); })
@@ -151,7 +163,7 @@ Pebble.addEventListener('webviewclosed', function(e) {
   if (r.settings) { put('settings', r.settings); sendSettings(); }
   if (r.programs) { put('programs', r.programs); sendPrograms(); }
   if (r.deleted && r.deleted.length) {
-    r.deleted.forEach(function(id) { localStorage.removeItem('raw_' + id); });
+    r.deleted.forEach(function(id) { localStorage.removeItem('raw_' + id); gps.remove(id); });
     put('sessions', get('sessions', []).filter(function(s) { return r.deleted.indexOf(s.id) < 0; }));
   }
 });

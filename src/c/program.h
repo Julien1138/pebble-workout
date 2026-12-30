@@ -2,15 +2,10 @@
 // Programme d'entraînement : décodage du format binaire et parcours des séries.
 // Sans dépendance Pebble, testé sur ordinateur (tests/test_core.c).
 //
-// Format (petit-boutiste) :
-//   u8 version=1 | u8 len, nom | u8 nb_blocs
-//   bloc : u8 tours | u16 repos_entre_tours_s | u8 nb_étapes
-//   étape : u8 exercice | u8 mode | u8 flags (bit0 : nom perso) | u16 repos_s | u8 lest (0,5 kg)
-//           u8 nb_cibles | u16 cibles[] | [u8 len, nom]
+// Le format est le message Program de proto/workout.proto.
 #include <stdbool.h>
 #include <stdint.h>
 
-#define PRG_VERSION 1
 #define PRG_MAX_BYTES 1000
 #define PRG_MAX_BLOCKS 16
 #define PRG_MAX_STEPS 48

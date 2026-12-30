@@ -1,0 +1,9 @@
+workout.*.name max_length:31
+workout.Program.blocks type:FT_CALLBACK
+workout.Block.steps type:FT_CALLBACK
+workout.Step.targets type:FT_CALLBACK
+workout.AccelBatch.deltas max_count:75
+workout.Journal skip_message:true
+workout.Chunk.data max_size:232
+workout.ToPhone.chunks type:FT_CALLBACK
+workout.ProgramSlot.program max_size:1000

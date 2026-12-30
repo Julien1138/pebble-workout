@@ -1,0 +1,25 @@
+// Généré par tools/gen_proto.sh. Ne pas modifier à la main.
+module.exports = {
+  Step: {"exercise": [1, "uint32", false], "mode": [2, "uint32", false], "rest_s": [3, "uint32", false], "weight": [4, "uint32", false], "targets": [5, "uint32", true], "name": [6, "string", false]},
+  Block: {"rounds": [1, "uint32", false], "rest_s": [2, "uint32", false], "steps": [3, "Step", true]},
+  Program: {"name": [1, "string", false], "blocks": [2, "Block", true]},
+  Settings: {"hr_max": [1, "uint32", false], "hr_alert": [2, "uint32", false], "prep_s": [3, "uint32", false], "vibrate": [4, "bool", false], "auto_start": [5, "bool", false], "record": [6, "bool", false], "day": [7, "bool", false], "gps": [8, "bool", false]},
+  Start: {"unix_time": [1, "fixed32", false], "name": [2, "string", false]},
+  SetStart: {"t": [1, "uint32", false], "exercise": [2, "uint32", false], "mode": [3, "uint32", false], "target": [4, "uint32", false], "block": [5, "uint32", false], "step": [6, "uint32", false], "round": [7, "uint32", false], "rounds": [8, "uint32", false], "weight": [9, "uint32", false], "name": [10, "string", false], "run": [11, "uint32", false]},
+  AccelBatch: {"end_ms": [1, "uint32", false], "rate": [2, "uint32", false], "deltas": [3, "sint32", true]},
+  SetResult: {"t": [1, "uint32", false], "actual": [2, "uint32", false], "duration_s": [3, "uint32", false], "hr_avg": [4, "uint32", false], "hr_max": [5, "uint32", false], "steps": [6, "uint32", false], "distance_m": [7, "uint32", false], "skipped": [8, "bool", false], "gps": [9, "bool", false]},
+  Reps: {"count": [1, "uint32", false]},
+  HeartRate: {"t": [1, "uint32", false], "bpm": [2, "uint32", false]},
+  RunPoint: {"t": [1, "uint32", false], "steps": [2, "uint32", false], "distance_m": [3, "uint32", false]},
+  End: {"t": [1, "uint32", false], "interrupted": [2, "bool", false]},
+  Cancel: {},
+  Link: {"t": [1, "uint32", false], "phone": [2, "bool", false]},
+  Event: {"start": [1, "Start", false], "set_start": [2, "SetStart", false], "accel": [3, "AccelBatch", false], "set_result": [4, "SetResult", false], "reps": [5, "Reps", false], "heart_rate": [6, "HeartRate", false], "run_point": [7, "RunPoint", false], "end": [8, "End", false], "cancel": [9, "Cancel", false], "link": [10, "Link", false]},
+  Journal: {"events": [1, "Event", true]},
+  Chunk: {"session": [1, "fixed32", false], "rank": [2, "uint32", false], "last": [3, "bool", false], "data": [4, "bytes", false]},
+  GpsRequest: {"session": [1, "fixed32", false], "run": [2, "uint32", false], "mode": [3, "uint32", false], "cancelled": [4, "uint32", false]},
+  ToPhone: {"chunks": [1, "Chunk", true], "seq": [2, "uint32", false], "gps": [3, "GpsRequest", false]},
+  GpsProgress: {"run": [1, "uint32", false], "mode": [2, "uint32", false], "fix": [3, "bool", false], "distance_m": [4, "uint32", false]},
+  ProgramSlot: {"index": [1, "uint32", false], "program": [2, "bytes", false]},
+  ToWatch: {"ready": [1, "bool", false], "ack": [2, "uint32", false], "settings": [3, "Settings", false], "program": [4, "ProgramSlot", false], "program_count": [5, "uint32", false], "gps": [6, "GpsProgress", false]}
+};

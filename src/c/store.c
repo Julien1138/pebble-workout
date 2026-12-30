@@ -1,4 +1,6 @@
 #include "store.h"
+#include "nanopb/pb_decode.h"
+#include "nanopb/pb_encode.h"
 
 #define PART 250
 #define PARTS 4
@@ -6,14 +8,19 @@
 Settings g_settings;
 
 void settings_load(void) {
-  g_settings = (Settings){1, 190, 0, 5, 1, 1, 1, 0};
-  if (persist_exists(KEY_SETTINGS)) persist_read_data(KEY_SETTINGS, &g_settings, sizeof g_settings);
+  uint8_t b[workout_Settings_size];
+  int n = persist_exists(KEY_SETTINGS) ? persist_read_data(KEY_SETTINGS, b, sizeof b) : 0;
+  pb_istream_t in = pb_istream_from_buffer(b, n > 0 ? n : 0);
+  if (n > 0 && pb_decode(&in, workout_Settings_fields, &g_settings) && g_settings.hr_max) return;
+  g_settings = (Settings){.hr_max = 190, .prep_s = 5, .vibrate = true, .auto_start = true, .record = true,
+                          .gps = true};
 }
 
-void settings_save(const uint8_t *data, uint16_t len) {
-  if (len < sizeof g_settings || data[0] != 1) return;
-  memcpy(&g_settings, data, sizeof g_settings);
-  persist_write_data(KEY_SETTINGS, &g_settings, sizeof g_settings);
+void settings_save(const Settings *s) {
+  uint8_t b[workout_Settings_size];
+  g_settings = *s;
+  pb_ostream_t out = pb_ostream_from_buffer(b, sizeof b);
+  if (pb_encode(&out, workout_Settings_fields, s)) persist_write_data(KEY_SETTINGS, b, out.bytes_written);
 }
 
 uint8_t store_program_count(void) {

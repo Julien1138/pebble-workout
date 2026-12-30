@@ -1,56 +1,127 @@
 #include "comm.h"
 #include "log_store.h"
+#include "nanopb/pb_decode.h"
+#include "nanopb/pb_encode.h"
 #include "store.h"
 
 #define OUT_MAX 2000
-#define RETRY_MS 4000
+#define RETRY_S 4
+#define PHONE_LOST_S 15   // sans réponse depuis ce délai, le téléphone est jugé absent
+#define GPS_FRESH_S 12
+#define GPS_RESEND_S 4
+#define BATCH 4           // pendant la séance, on attend d'avoir quelques blocs
+#define BATCH_S 10        // ou ce délai : moins de réveils du Bluetooth et du téléphone
 
 static void (*s_changed)(void);
-static bool s_ready;      // le JavaScript du téléphone répond
+static bool s_ready;      // le JavaScript du téléphone s'est annoncé
 static bool s_waiting;    // un paquet attend sa confirmation
+static time_t s_sent_at, s_wait_since, s_last_send;
 static uint32_t s_last;
-static AppTimer *s_retry;
 static uint8_t s_buf[OUT_MAX];
 
-static void retry_cb(void *ctx) {
-  s_retry = NULL;
-  s_waiting = false;
-  comm_kick();
+static workout_GpsRequest s_gps;
+static bool s_gps_dirty;
+static time_t s_gps_sent, s_gps_at;
+static workout_GpsProgress s_progress;
+
+static bool linked(void) { return s_ready && connection_service_peek_pebble_app_connection(); }
+
+bool comm_phone_ok(void) { return linked() && !(s_wait_since && time(NULL) - s_wait_since > PHONE_LOST_S); }
+
+static bool gps_due(void) {
+  time_t now = time(NULL);
+  if (s_gps_dirty) return now - s_gps_sent >= GPS_RESEND_S || s_gps_sent == 0;
+  // Le téléphone a redémarré son JavaScript, ou la liaison revient : on redemande.
+  return s_gps.mode != workout_GpsMode_OFF && now - s_gps_at > GPS_FRESH_S && now - s_gps_sent >= GPS_RESEND_S;
 }
 
-static void arm_retry(void) {
-  if (s_retry) app_timer_cancel(s_retry);
-  s_retry = app_timer_register(RETRY_MS, retry_cb, NULL);
-}
+static void flush(bool now_please) {
+  if (!linked()) return;
+  time_t now = time(NULL);
+  if (s_waiting && now - s_sent_at >= RETRY_S) s_waiting = false;  // on renverra le même paquet
+  bool gps = gps_due();
+  bool data = !s_waiting && log_pending() &&
+              (now_please || !log_is_open() || log_pending() >= BATCH || now - s_last_send >= BATCH_S);
+  if (!gps && !data) return;
 
-void comm_kick(void) {
-  if (!s_ready || s_waiting || !log_pending()) return;
-  if (!connection_service_peek_pebble_app_connection()) return;
+  if (!s_wait_since) s_wait_since = now;  // effacé par n'importe quelle réponse du téléphone
   DictionaryIterator *it;
   if (app_message_outbox_begin(&it) != APP_MSG_OK) return;
-  uint16_t n = log_peek(s_buf, OUT_MAX, &s_last);
-  dict_write_data(it, MESSAGE_KEY_LOG_DATA, s_buf, n);
-  dict_write_uint32(it, MESSAGE_KEY_LOG_ACK, s_last);
-  s_waiting = app_message_outbox_send() == APP_MSG_OK;
-  arm_retry();  // sans confirmation du téléphone, on renvoie le même paquet
+  uint32_t last = s_last;
+  workout_ToPhone tail = workout_ToPhone_init_zero;
+  uint16_t n = data ? log_peek(s_buf, OUT_MAX - 32, &last) : 0;
+  tail.has_seq = data;
+  tail.seq = last;
+  tail.has_gps = gps;
+  tail.gps = s_gps;
+  // Les blocs gardés en mémoire sont déjà encodés : la suite du message s'ajoute derrière.
+  pb_ostream_t o = pb_ostream_from_buffer(s_buf + n, OUT_MAX - n);
+  if (!pb_encode(&o, workout_ToPhone_fields, &tail)) return;
+  dict_write_data(it, MESSAGE_KEY_PB, s_buf, n + o.bytes_written);
+  if (app_message_outbox_send() != APP_MSG_OK) return;
+  if (gps) s_gps_sent = now;
+  if (data) {
+    s_last = last;
+    s_sent_at = s_last_send = now;
+    s_waiting = true;
+  }
+}
+
+void comm_kick(void) { flush(true); }
+void comm_service(void) { flush(false); }
+
+void comm_gps(uint32_t session, uint32_t run, workout_GpsMode mode) {
+  if (s_gps.session == session && s_gps.run == run && s_gps.mode == mode) return;
+  uint32_t cancelled = s_gps.session == session ? s_gps.cancelled : 0;
+  s_gps = (workout_GpsRequest){.session = session, .run = run, .mode = mode, .cancelled = cancelled};
+  s_gps_dirty = true;
+  s_gps_sent = 0;
+  comm_service();
+}
+
+void comm_gps_cancel(uint32_t run) {
+  s_gps.cancelled = run;
+  s_gps_dirty = true;
+  s_gps_sent = 0;
+}
+
+bool comm_gps_distance(uint32_t run, uint32_t *meters) {
+  if (s_progress.run != run || s_progress.mode != workout_GpsMode_ON || !s_progress.fix) return false;
+  if (!linked() || time(NULL) - s_gps_at > GPS_FRESH_S) return false;
+  *meters = s_progress.distance_m;
+  return true;
 }
 
 static void inbox(DictionaryIterator *it, void *ctx) {
-  Tuple *t;
-  if ((t = dict_find(it, MESSAGE_KEY_READY))) s_ready = true;
-  if ((t = dict_find(it, MESSAGE_KEY_SETTINGS))) settings_save(t->value->data, t->length);
-  if ((t = dict_find(it, MESSAGE_KEY_LOG_ACK))) {
-    log_ack(t->value->uint32);
-    s_waiting = false;
-    if (s_retry) { app_timer_cancel(s_retry); s_retry = NULL; }
+  static workout_ToWatch m;
+  Tuple *t = dict_find(it, MESSAGE_KEY_PB);
+  if (!t) return;
+  pb_istream_t in = pb_istream_from_buffer(t->value->data, t->length);
+  if (!pb_decode(&in, workout_ToWatch_fields, &m)) {
+    APP_LOG(APP_LOG_LEVEL_WARNING, "message illisible: %s", PB_GET_ERROR(&in));
+    return;
   }
-  Tuple *idx = dict_find(it, MESSAGE_KEY_PRG_INDEX), *data = dict_find(it, MESSAGE_KEY_PRG_DATA);
-  if (idx && data) store_program_write(idx->value->uint8, data->value->data, data->length);
-  if ((t = dict_find(it, MESSAGE_KEY_PRG_COUNT))) {  // envoyé après le dernier programme
-    store_program_set_count(t->value->uint8);
+  s_wait_since = 0;
+  if (m.ready) {
+    s_ready = true;
+    s_waiting = false;
+  }
+  if (m.has_settings) settings_save(&m.settings);
+  if (m.has_ack) {
+    log_ack(m.ack);
+    s_waiting = false;
+  }
+  if (m.has_gps) {
+    s_progress = m.gps;
+    s_gps_at = time(NULL);
+    if (m.gps.run == s_gps.run && m.gps.mode == s_gps.mode) s_gps_dirty = false;
+  }
+  if (m.has_program) store_program_write(m.program.index, m.program.program.bytes, m.program.program.size);
+  if (m.has_program_count) {  // envoyé après le dernier programme
+    store_program_set_count(m.program_count);
     if (s_changed) s_changed();
   }
-  comm_kick();
+  comm_service();
 }
 
 static void dropped(AppMessageResult r, void *ctx) {

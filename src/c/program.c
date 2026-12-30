@@ -1,59 +1,59 @@
 #include "program.h"
 #include <string.h>
+#include "nanopb/pb_decode.h"
+#include "proto/workout.pb.h"
 
-typedef struct {
-  const uint8_t *p, *end;
-  bool err;
-} Rd;
+// Les listes imbriquées sont lues au fil de l'eau, directement dans les tableaux de Program.
+typedef struct { Program *p; uint16_t n_targets; } Parse;
 
-static uint8_t rd8(Rd *r) {
-  if (r->p >= r->end) { r->err = true; return 0; }
-  return *r->p++;
+static bool read_target(pb_istream_t *s, const pb_field_t *f, void **arg) {
+  Parse *c = *arg;
+  uint32_t v;
+  if (!pb_decode_varint32(s, &v) || c->n_targets >= PRG_MAX_TARGETS || v > 65535) return false;
+  c->p->targets[c->n_targets++] = v;
+  return true;
 }
-static uint16_t rd16(Rd *r) {
-  uint16_t lo = rd8(r);
-  return lo | (uint16_t)(rd8(r) << 8);
+
+static bool read_step(pb_istream_t *s, const pb_field_t *f, void **arg) {
+  Parse *c = *arg;
+  if (c->p->n_steps >= PRG_MAX_STEPS) return false;
+  uint16_t first = c->n_targets;
+  workout_Step m = workout_Step_init_zero;
+  m.targets.funcs.decode = read_target;
+  m.targets.arg = c;
+  if (!pb_decode(s, workout_Step_fields, &m)) return false;
+  if ((unsigned)m.mode > MODE_OPEN || m.exercise > 255 || m.weight > 255 || m.rest_s > 65535 || c->n_targets - first > 255) return false;
+  Step *st = &c->p->steps[c->p->n_steps++];
+  *st = (Step){.exercise = m.exercise, .mode = m.mode, .weight = m.weight, .rest = m.rest_s,
+               .first_target = first, .n_targets = c->n_targets - first};
+  strcpy(st->name, m.name);
+  return true;
 }
-static void rdstr(Rd *r, char *out) {
-  uint8_t len = rd8(r);
-  if (r->end - r->p < len) { r->err = true; return; }
-  uint8_t n = len < PRG_NAME ? len : PRG_NAME - 1;
-  memcpy(out, r->p, n);
-  out[n] = 0;
-  r->p += len;
+
+static bool read_block(pb_istream_t *s, const pb_field_t *f, void **arg) {
+  Parse *c = *arg;
+  if (c->p->n_blocks >= PRG_MAX_BLOCKS) return false;
+  uint8_t first = c->p->n_steps;
+  workout_Block m = workout_Block_init_zero;
+  m.steps.funcs.decode = read_step;
+  m.steps.arg = c;
+  if (!pb_decode(s, workout_Block_fields, &m)) return false;
+  if (!m.rounds || m.rounds > 99 || m.rest_s > 65535 || c->p->n_steps == first) return false;
+  c->p->blocks[c->p->n_blocks++] = (Block){.rounds = m.rounds, .rest = m.rest_s, .first_step = first,
+                                           .n_steps = c->p->n_steps - first};
+  return true;
 }
 
 bool program_parse(Program *p, const uint8_t *data, uint16_t len) {
   memset(p, 0, sizeof *p);
-  Rd r = {data, data + len, false};
-  if (rd8(&r) != PRG_VERSION) return false;
-  rdstr(&r, p->name);
-  uint8_t nb = rd8(&r);
-  uint16_t nt = 0;
-  if (nb > PRG_MAX_BLOCKS) return false;
-  for (uint8_t i = 0; i < nb && !r.err; i++) {
-    Block *b = &p->blocks[i];
-    b->rounds = rd8(&r);
-    b->rest = rd16(&r);
-    b->n_steps = rd8(&r);
-    b->first_step = p->n_steps;
-    if (!b->rounds || !b->n_steps || p->n_steps + b->n_steps > PRG_MAX_STEPS) return false;
-    for (uint8_t j = 0; j < b->n_steps && !r.err; j++) {
-      Step *s = &p->steps[p->n_steps++];
-      s->exercise = rd8(&r);
-      s->mode = rd8(&r);
-      uint8_t flags = rd8(&r);
-      s->rest = rd16(&r);
-      s->weight = rd8(&r);
-      s->n_targets = rd8(&r);
-      s->first_target = nt;
-      if (s->mode > MODE_OPEN || nt + s->n_targets > PRG_MAX_TARGETS) return false;
-      for (uint8_t k = 0; k < s->n_targets; k++) p->targets[nt++] = rd16(&r);
-      if (flags & 1) rdstr(&r, s->name);
-    }
-    p->n_blocks++;
-  }
-  return !r.err && p->n_blocks > 0;
+  Parse c = {p, 0};
+  workout_Program m = workout_Program_init_zero;
+  m.blocks.funcs.decode = read_block;
+  m.blocks.arg = &c;
+  pb_istream_t s = pb_istream_from_buffer(data, len);
+  if (!pb_decode(&s, workout_Program_fields, &m)) return false;
+  strcpy(p->name, m.name);
+  return p->n_blocks > 0;
 }
 
 bool program_first(const Program *p, Cursor *c) {

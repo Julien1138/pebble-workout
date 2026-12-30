@@ -1,0 +1,119 @@
+// Messages échangés entre la montre et le téléphone.
+// Après une modification : tools/gen_proto.sh (code C de nanopb et schéma JavaScript).
+syntax = "proto3";
+package workout;
+
+// ------------------------------------------------------------ programmes et réglages
+
+enum Mode { REPS = 0; TIME = 1; DIST = 2; OPEN = 3; }
+
+message Step {
+  uint32 exercise = 1;
+  Mode mode = 2;
+  uint32 rest_s = 3;
+  uint32 weight = 4;            // demi-kilos
+  repeated uint32 targets = 5;  // un objectif par tour ; le dernier vaut pour les suivants
+  string name = 6;              // facultatif, remplace le nom de l'exercice
+}
+message Block {
+  uint32 rounds = 1;
+  uint32 rest_s = 2;            // entre les tours
+  repeated Step steps = 3;
+}
+message Program {
+  string name = 1;
+  repeated Block blocks = 2;
+}
+message Settings {
+  uint32 hr_max = 1;
+  uint32 hr_alert = 2;          // 0 = pas d'alerte
+  uint32 prep_s = 3;
+  bool vibrate = 4;
+  bool auto_start = 5;
+  bool record = 6;              // accéléromètre
+  bool day = 7;
+  bool gps = 8;
+}
+
+// ------------------------------------------------------------ journal de séance
+// Les temps « t » sont en secondes depuis le début, pauses exclues.
+
+message Start { fixed32 unix_time = 1; string name = 2; }
+message SetStart {
+  uint32 t = 1; uint32 exercise = 2; Mode mode = 3; uint32 target = 4;
+  uint32 block = 5; uint32 step = 6; uint32 round = 7; uint32 rounds = 8;
+  uint32 weight = 9; string name = 10;
+  uint32 run = 11;              // numéro de la course dans la trace GPS, 0 sinon
+}
+message AccelBatch {            // mG ; écarts successifs de x, y, z
+  uint32 end_ms = 1;            // heure du dernier échantillon
+  uint32 rate = 2;
+  repeated sint32 deltas = 3;
+}
+message SetResult {
+  uint32 t = 1; uint32 actual = 2; uint32 duration_s = 3;
+  uint32 hr_avg = 4; uint32 hr_max = 5; uint32 steps = 6; uint32 distance_m = 7;
+  bool skipped = 8; bool gps = 9;  // gps : distance mesurée par le téléphone
+}
+message Reps { uint32 count = 1; }          // nombre confirmé pour la dernière série
+message HeartRate { uint32 t = 1; uint32 bpm = 2; }
+message RunPoint { uint32 t = 1; uint32 steps = 2; uint32 distance_m = 3; }
+message End { uint32 t = 1; bool interrupted = 2; }
+message Cancel {}                           // départ annulé : la série en cours est oubliée
+message Link { uint32 t = 1; bool phone = 2; }  // téléphone disponible ou non
+
+message Event {
+  oneof kind {
+    Start start = 1;
+    SetStart set_start = 2;
+    AccelBatch accel = 3;
+    SetResult set_result = 4;
+    Reps reps = 5;
+    HeartRate heart_rate = 6;
+    RunPoint run_point = 7;
+    End end = 8;
+    Cancel cancel = 9;
+    Link link = 10;
+  }
+}
+// Les données d'une séance, blocs mis bout à bout, forment un message Journal.
+message Journal { repeated Event events = 1; }
+
+// ------------------------------------------------------------ enveloppes AppMessage (clé PB)
+
+message Chunk {
+  fixed32 session = 1;          // heure de début
+  uint32 rank = 2;
+  bool last = 3;
+  bytes data = 4;
+}
+enum GpsMode { OFF = 0; WARM = 1; ON = 2; }  // WARM : cherche les satellites sans compter
+message GpsRequest {
+  fixed32 session = 1;
+  uint32 run = 2;
+  GpsMode mode = 3;
+  uint32 cancelled = 4;         // course à oublier, 0 = aucune
+}
+message ToPhone {
+  repeated Chunk chunks = 1;
+  optional uint32 seq = 2;      // numéro du dernier bloc du paquet
+  GpsRequest gps = 3;
+}
+message GpsProgress {           // sert aussi de réponse à GpsRequest
+  uint32 run = 1;
+  GpsMode mode = 2;
+  bool fix = 3;
+  uint32 distance_m = 4;
+}
+message ProgramSlot {
+  uint32 index = 1;
+  bytes program = 2;            // un message Program, gardé tel quel par la montre
+}
+message ToWatch {
+  bool ready = 1;
+  optional uint32 ack = 2;
+  Settings settings = 3;
+  ProgramSlot program = 4;
+  optional uint32 program_count = 5;
+  GpsProgress gps = 6;
+}

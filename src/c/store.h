@@ -1,6 +1,7 @@
 #pragma once
 #include <pebble.h>
 #include "program.h"
+#include "proto/workout.pb.h"
 
 // Clés de stockage persistant
 #define KEY_SETTINGS 1
@@ -11,21 +12,12 @@
 
 #define PRG_MAX 16
 
-typedef struct __attribute__((packed)) {
-  uint8_t version;
-  uint8_t hr_max;      // FC max, pour les zones
-  uint8_t hr_alert;    // 0 = pas d'alerte
-  uint8_t prep_s;      // mise en position
-  uint8_t vibrate;
-  uint8_t auto_start;  // enchaîne à la fin du repos
-  uint8_t record;      // enregistre l'accéléromètre
-  uint8_t day;         // affichage clair
-} Settings;
+typedef workout_Settings Settings;
 
 extern Settings g_settings;
 
 void settings_load(void);
-void settings_save(const uint8_t *data, uint16_t len);
+void settings_save(const Settings *s);
 
 uint8_t store_program_count(void);
 void store_program_set_count(uint8_t n);
