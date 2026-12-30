@@ -6,7 +6,7 @@
 Settings g_settings;
 
 void settings_load(void) {
-  g_settings = (Settings){1, 190, 0, 5, 1, 1, 1};
+  g_settings = (Settings){1, 190, 0, 5, 1, 1, 1, 0};
   if (persist_exists(KEY_SETTINGS)) persist_read_data(KEY_SETTINGS, &g_settings, sizeof g_settings);
 }
 

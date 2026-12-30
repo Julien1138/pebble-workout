@@ -19,6 +19,7 @@ typedef struct __attribute__((packed)) {
   uint8_t vibrate;
   uint8_t auto_start;  // enchaîne à la fin du repos
   uint8_t record;      // enregistre l'accéléromètre
+  uint8_t day;         // affichage clair
 } Settings;
 
 extern Settings g_settings;

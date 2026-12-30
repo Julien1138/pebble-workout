@@ -46,7 +46,7 @@ function packProgram(p) {
 
 function packSettings(s) {
   return [1, clamp(s.hrMax, 100, 230), clamp(s.hrAlert, 0, 230), clamp(s.prep, 0, 60),
-          s.vibrate ? 1 : 0, s.autoStart ? 1 : 0, s.record ? 1 : 0];
+          s.vibrate ? 1 : 0, s.autoStart ? 1 : 0, s.record ? 1 : 0, s.theme === 'day' ? 1 : 0];
 }
 
 // Paquet reçu de la montre -> blocs { session, rank, last, data }
@@ -106,6 +106,7 @@ function parseLog(d, withAcc) {
       else if (type === 6) { var ht = u16(); S.hr.push([ht, u8()]); }
       else if (type === 7) { S.duration = u16(); u16(); u16(); }
       else if (type === 8) { S.duration = u16(); S.complete = u8() === 0; }
+      else if (type === 9) { set = null; }  // départ annulé : rien n'est gardé
       else { S.error = 'enregistrement inconnu ' + type; break; }
     }
   } catch (x) { S.error = 'journal tronqué'; }

@@ -5,7 +5,7 @@
 // Bloc : u32 séance (heure de début) | u16 rang | u8 flags (bit0 : dernier) | u8 len | données
 #include <pebble.h>
 
-enum { LOG_START = 1, LOG_SET, LOG_ACC, LOG_SETEND, LOG_LABEL, LOG_HR, LOG_RUN, LOG_END };
+enum { LOG_START = 1, LOG_SET, LOG_ACC, LOG_SETEND, LOG_LABEL, LOG_HR, LOG_RUN, LOG_END, LOG_CANCEL };
 
 void log_init(void);                 // ferme une séance interrompue
 void log_open(uint32_t session);

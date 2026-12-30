@@ -5,6 +5,7 @@
 #include "log_store.h"
 #include "program.h"
 #include "store.h"
+#include "theme.h"
 
 #define FRAME_MS 80
 #define RATE 25
@@ -13,6 +14,7 @@
 #define HR_LOG_S 5
 #define RUN_LOG_S 10
 #define NO_COUNTDOWN 0
+#define UNDO_MS 10000  // délai pour annuler un départ par erreur
 
 typedef enum { PH_REST, PH_WORK, PH_SUMMARY } Phase;
 
@@ -35,6 +37,8 @@ static int s_last_cue;
 
 static bool s_editable;     // la série précédente attend sa correction
 static uint16_t s_done;
+static bool s_undo, s_undo_editable;  // la série vient d'un repos auquel on peut revenir
+static uint32_t s_undo_start;
 static uint8_t s_last_ex;
 static uint16_t s_last_reps;
 
@@ -43,6 +47,7 @@ static uint32_t s_hr_at, s_hr_alert_at;
 static uint32_t s_hr_sum, s_hr_n, s_set_hr_sum, s_set_hr_n;
 static uint8_t s_hr_max, s_set_hr_max;
 static bool s_accel;
+static bool s_gps = true;  // maquette : la réception du GPS reste à écrire
 
 static int32_t s_steps0, s_dist0;
 static uint16_t s_set_steps, s_set_dist;
@@ -51,11 +56,16 @@ static uint16_t s_tot_sets;
 
 // ---------------------------------------------------------------- temps
 
+static uint32_t s_wall;
+
 static uint32_t wall_ms(void) {  // depuis le début, pauses comprises
   time_t s;
   uint16_t ms;
   time_ms(&s, &ms);
-  return (uint32_t)((int32_t)(s - s_t0_s) * 1000 + (int32_t)ms - s_t0_ms);
+  int32_t w = (int32_t)(s - s_t0_s) * 1000 + (int32_t)ms - s_t0_ms;
+  // time_ms() recule parfois de quelques centaines de ms : le chrono, lui, ne recule jamais.
+  if (w > (int32_t)s_wall) s_wall = w;
+  return s_wall;
 }
 static uint32_t now_ms(void) { return (s_paused ? s_pause_start : wall_ms()) - s_pause_total; }
 static uint32_t phase_ms(void) { return now_ms() - s_phase_start; }
@@ -170,6 +180,9 @@ static void enter_rest(uint32_t ms) {
 }
 
 static void enter_work(void) {
+  s_undo = s_phase == PH_REST;
+  s_undo_editable = s_editable;
+  s_undo_start = s_phase_start;
   commit_label();
   const Step *st = program_step(&s_prg, s_cur);
   const Block *b = &s_prg.blocks[s_cur.block];
@@ -185,6 +198,20 @@ static void enter_work(void) {
   // Une longue course remplirait la mémoire sans servir au comptage des répétitions.
   accel_set(g_settings.record && !is_run(st));
   vibe_long();
+}
+
+static bool can_undo(void) { return s_phase == PH_WORK && s_undo && phase_ms() < UNDO_MS; }
+
+// Retour au repos comme s'il n'avait pas été quitté : le compte à rebours a continué,
+// et les répétitions de la série précédente redeviennent modifiables.
+static void undo_start(void) {
+  accel_set(false);
+  rec(LOG_CANCEL); rec_end();
+  s_editable = s_undo_editable;
+  if (s_editable) s_tot_reps -= s_done;
+  start_phase(PH_REST);
+  if (s_rest_ms != NO_COUNTDOWN && now_ms() - s_undo_start + 3000 < s_rest_ms) s_phase_start = s_undo_start;
+  else s_rest_ms = NO_COUNTDOWN;
 }
 
 static void finish_set(bool skipped) {
@@ -327,13 +354,13 @@ static const char *step_name(const Step *s) { return s->name[0] ? s->name : exer
 
 static GColor zone_color(void) {
   int pct = s_hr * 100 / (g_settings.hr_max ? g_settings.hr_max : 190);
-  return pct < 60 ? GColorLightGray : pct < 70 ? GColorPictonBlue : pct < 80 ? GColorGreen
-       : pct < 90 ? GColorChromeYellow : GColorRed;
+  return pct < 60 ? T.dim : pct < 70 ? T.cool : pct < 80 ? T.ok
+       : pct < 90 ? T.accent : T.bad;
 }
 
 static void draw_hr(GContext *ctx, int x, int y) {
   char b[8];
-  GColor c = GColorDarkGray;
+  GColor c = T.faint;
   strcpy(b, "--");
   if (hr_ok()) { snprintf(b, sizeof b, "%d", s_hr); c = zone_color(); }
   graphics_context_set_fill_color(ctx, c);
@@ -349,7 +376,7 @@ static void draw_position(GContext *ctx, int y, int w) {
   const Step *s = program_step(&s_prg, s_cur);
   int n = snprintf(b, sizeof b, "%s %d/%d", bl->n_steps > 1 ? "Tour" : "Série", s_cur.round + 1, bl->rounds);
   if (s->weight) snprintf(b + n, sizeof b - n, "  +%d%s kg", s->weight / 2, s->weight & 1 ? ",5" : "");
-  text(ctx, b, FONT_KEY_GOTHIC_18, y, 22, 4, w - 8, GTextAlignmentCenter, GColorLightGray);
+  text(ctx, b, FONT_KEY_GOTHIC_18, y, 22, 4, w - 8, GTextAlignmentCenter, T.dim);
 }
 
 static void draw_work(GContext *ctx, int w, int h) {
@@ -358,93 +385,92 @@ static void draw_work(GContext *ctx, int w, int h) {
   uint16_t target = program_target(&s_prg, s_cur);
   uint32_t e = phase_ms();
   bool run = is_run(s);
-  text(ctx, step_name(s), FONT_KEY_GOTHIC_24_BOLD, -3, 28, 4, w - 8, GTextAlignmentCenter, GColorWhite);
+  text(ctx, step_name(s), FONT_KEY_GOTHIC_24_BOLD, -3, 28, 22, w - 26, GTextAlignmentCenter, T.fg);
   draw_position(ctx, 23, w);
   fmt_target(tg, sizeof tg, s, target);
 
-  int fig = run ? 78 : 106;
-  figure_draw(ctx, GRect(4, 48, fig, fig), exercise_get(s->exercise), e);
-
-  int cx = fig + 10, cw = w - cx - 2;
+  int fig = run ? 74 : 96;
+  figure_draw(ctx, GRect(2, 48, fig, fig), exercise_get(s->exercise), e);
+  int cx = fig + 6, cw = w - cx;
   if (run) {
     fmt_dist(b, sizeof b, s_set_dist);
-    text(ctx, b, FONT_KEY_GOTHIC_28_BOLD, 44, 32, cx, cw, GTextAlignmentLeft, GColorWhite);
+    text(ctx, b, FONT_KEY_GOTHIC_28_BOLD, 43, 32, cx, cw, GTextAlignmentLeft, T.fg);
     if (s_set_dist >= 100) {
       uint32_t p = e / s_set_dist;  // ms par mètre = s par km
       snprintf(b, sizeof b, "%d:%02d /km", (int)(p / 60), (int)(p % 60));
     } else {
       strcpy(b, "-:-- /km");
     }
-    text(ctx, b, FONT_KEY_GOTHIC_24, 73, 28, cx, cw, GTextAlignmentLeft, GColorLightGray);
-    draw_hr(ctx, cx, 102);
+    text(ctx, b, FONT_KEY_GOTHIC_24, 72, 28, cx, cw, GTextAlignmentLeft, T.dim);
+    draw_hr(ctx, cx, 101);
   } else {
     if (s->mode == MODE_REPS)
-      text(ctx, tg, FONT_KEY_BITHAM_42_BOLD, 52, 48, cx - 4, cw + 6, GTextAlignmentCenter, GColorChromeYellow);
-    draw_hr(ctx, cx + 8, 112);
+      text(ctx, tg, FONT_KEY_BITHAM_30_BLACK, 62, 36, cx - 4, cw + 4, GTextAlignmentCenter, T.accent);
+    draw_hr(ctx, cx, 106);
   }
 
   uint32_t shown = s->mode == MODE_TIME && target ? target - (e / 1000 < target ? e / 1000 : target) : e / 1000;
   fmt_time(b, sizeof b, shown);
-  text(ctx, b, FONT_KEY_LECO_42_NUMBERS, run ? 134 : 152, 48, 0, w, GTextAlignmentCenter, GColorWhite);
-  if (run && target) {
-    char l[32];
-    snprintf(l, sizeof l, "Objectif %s", tg);
-    text(ctx, l, FONT_KEY_GOTHIC_18, 180, 22, 0, w, GTextAlignmentCenter, GColorLightGray);
-    uint32_t done = s->mode == MODE_DIST ? s_set_dist : e / 1000;
-    if (done > target) done = target;
-    graphics_context_set_fill_color(ctx, GColorDarkGray);
-    graphics_fill_rect(ctx, GRect(10, h - 22, w - 20, 5), 2, GCornersAll);
-    graphics_context_set_fill_color(ctx, GColorChromeYellow);
-    graphics_fill_rect(ctx, GRect(10, h - 22, (w - 20) * done / target, 5), 2, GCornersAll);
-  } else {
-    text(ctx, "SELECT : terminé", FONT_KEY_GOTHIC_18, h - 25, 22, 0, w, GTextAlignmentCenter, GColorLightGray);
+  text(ctx, b, FONT_KEY_LECO_42_NUMBERS, run ? 134 : 152, 48, 0, w, GTextAlignmentCenter, T.fg);
+  if (run) {
+    char l[40];  // d'où vient la distance : GPS du téléphone, sinon podomètre
+    snprintf(l, sizeof l, "%s - %s%s", s_gps ? "GPS" : "Pas", target ? "but " : "libre", target ? tg : "");
+    text(ctx, l, FONT_KEY_GOTHIC_18, 180, 22, 0, w, GTextAlignmentCenter, T.dim);
+    if (target) {
+      uint32_t done = s->mode == MODE_DIST ? s_set_dist : e / 1000;
+      if (done > target) done = target;
+      graphics_context_set_fill_color(ctx, T.faint);
+      graphics_fill_rect(ctx, GRect(10, h - 20, w - 20, 6), 2, GCornersAll);
+      graphics_context_set_fill_color(ctx, T.accent);
+      graphics_fill_rect(ctx, GRect(10, h - 20, (w - 20) * done / target, 6), 2, GCornersAll);
+    }
+  } else if (can_undo()) {
+    text(ctx, "Annuler : haut", FONT_KEY_GOTHIC_18, h - 25, 22, 0, w, GTextAlignmentCenter, T.dim);
   }
 }
 
 static void draw_rest(GContext *ctx, int w, int h) {
   char b[48], tg[16];
   uint32_t e = phase_ms();
-  int y = 0;
+  int y = 2;
   if (s_editable) {
     snprintf(b, sizeof b, "Fait : %d", s_done);
-    graphics_context_set_fill_color(ctx, GColorOxfordBlue);
+    graphics_context_set_fill_color(ctx, T.band);
     graphics_fill_rect(ctx, GRect(0, 0, w, 34), 0, GCornerNone);
-    text(ctx, b, FONT_KEY_GOTHIC_28_BOLD, -3, 34, 8, w - 50, GTextAlignmentLeft, GColorChromeYellow);
-    text(ctx, "+ / -", FONT_KEY_GOTHIC_24, 1, 28, w - 56, 50, GTextAlignmentRight, GColorWhite);
-    y = 36;
+    text(ctx, b, FONT_KEY_GOTHIC_28_BOLD, -3, 34, 22, w - 26, GTextAlignmentCenter, T.accent);
+    y = 38;
   }
   if (s_final) {
-    text(ctx, "Dernière série", FONT_KEY_GOTHIC_28_BOLD, 80, 34, 0, w, GTextAlignmentCenter, GColorWhite);
-    text(ctx, "SELECT : bilan", FONT_KEY_GOTHIC_18, h - 25, 22, 0, w, GTextAlignmentCenter, GColorLightGray);
+    text(ctx, "Dernière série", FONT_KEY_GOTHIC_28_BOLD, 90, 34, 0, w, GTextAlignmentCenter, T.fg);
     return;
   }
   if (s_rest_ms == NO_COUNTDOWN) {
-    text(ctx, "Prêt ?", FONT_KEY_BITHAM_42_BOLD, y + 2, 50, 0, w, GTextAlignmentCenter, GColorGreen);
+    text(ctx, "Prêt ?", FONT_KEY_BITHAM_42_BOLD, y, 50, 0, w, GTextAlignmentCenter, T.ok);
   } else {
     uint32_t left = e < s_rest_ms ? (s_rest_ms - e + 999) / 1000 : 0;
     fmt_time(b, sizeof b, left);
-    text(ctx, b, FONT_KEY_LECO_60_NUMBERS_AM_PM, y - 4, 66, 0, w, GTextAlignmentCenter, left <= 3 ? GColorRed : GColorGreen);
+    text(ctx, b, left < 600 ? FONT_KEY_LECO_60_NUMBERS_AM_PM : FONT_KEY_LECO_42_NUMBERS, y - 6, 66, 0, w,
+         GTextAlignmentCenter, left <= 3 ? T.bad : T.ok);
   }
   const Step *s = program_step(&s_prg, s_cur);
   fmt_target(tg, sizeof tg, s, program_target(&s_prg, s_cur));
-  figure_draw(ctx, GRect(4, 100, 80, 80), exercise_get(s->exercise), e);
-  graphics_context_set_text_color(ctx, GColorWhite);
-  graphics_draw_text(ctx, step_name(s), fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), GRect(92, 98, w - 94, 52),
+  figure_draw(ctx, GRect(2, 106, 76, 76), exercise_get(s->exercise), e);
+  graphics_context_set_text_color(ctx, T.fg);
+  graphics_draw_text(ctx, step_name(s), fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), GRect(82, 100, w - 84, 52),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-  text(ctx, tg, FONT_KEY_GOTHIC_24_BOLD, 146, 28, 92, w - 94, GTextAlignmentLeft, GColorChromeYellow);
-  draw_position(ctx, 182, w / 2 + 14);
-  draw_hr(ctx, w - 74, 182);
-  text(ctx, "SELECT : commencer", FONT_KEY_GOTHIC_14, h - 19, 18, 0, w, GTextAlignmentCenter, GColorLightGray);
+  text(ctx, tg, FONT_KEY_GOTHIC_24_BOLD, 150, 28, 82, w - 84, GTextAlignmentLeft, T.accent);
+  draw_position(ctx, 192, w - 62);
+  draw_hr(ctx, w - 62, 190);
 }
 
 static void line(GContext *ctx, int y, int w, const char *label, const char *value) {
-  text(ctx, label, FONT_KEY_GOTHIC_24, y, 28, 8, w - 16, GTextAlignmentLeft, GColorLightGray);
-  text(ctx, value, FONT_KEY_GOTHIC_24_BOLD, y, 28, 8, w - 16, GTextAlignmentRight, GColorWhite);
+  text(ctx, label, FONT_KEY_GOTHIC_24, y, 28, 8, w - 16, GTextAlignmentLeft, T.dim);
+  text(ctx, value, FONT_KEY_GOTHIC_24_BOLD, y, 28, 8, w - 16, GTextAlignmentRight, T.fg);
 }
 
 static void draw_summary(GContext *ctx, int w, int h) {
   char b[40];
-  text(ctx, "Séance terminée", FONT_KEY_GOTHIC_28_BOLD, 0, 34, 0, w, GTextAlignmentCenter, GColorChromeYellow);
+  text(ctx, "Séance terminée", FONT_KEY_GOTHIC_24_BOLD, 2, 30, 0, w, GTextAlignmentCenter, T.accent);
   int y = 40;
   fmt_time(b, sizeof b, s_tot_ms / 1000); line(ctx, y, w, "Durée", b); y += 28;
   snprintf(b, sizeof b, "%d", s_tot_sets); line(ctx, y, w, "Séries", b); y += 28;
@@ -452,29 +478,44 @@ static void draw_summary(GContext *ctx, int w, int h) {
   if (s_tot_dist) { fmt_dist(b, sizeof b, s_tot_dist); line(ctx, y, w, "Distance", b); y += 28; }
   if (s_hr_n) {
     snprintf(b, sizeof b, "%d / %d", (int)(s_hr_sum / s_hr_n), s_hr_max);
-    line(ctx, y, w, "FC moy / max", b);
+    line(ctx, y, w, "Cœur", b);
   }
   if (log_pending()) snprintf(b, sizeof b, "Envoi... %d", log_pending());
-  else strcpy(b, "Reçu par le téléphone");
-  text(ctx, b, FONT_KEY_GOTHIC_18, h - 26, 22, 0, w, GTextAlignmentCenter, log_pending() ? GColorLightGray : GColorGreen);
+  else strcpy(b, "Reçu au téléphone");
+  text(ctx, b, FONT_KEY_GOTHIC_18, h - 26, 22, 0, w, GTextAlignmentCenter, log_pending() ? T.dim : T.ok);
 }
 
 static void draw_pause(GContext *ctx, int w, int h) {
-  text(ctx, "PAUSE", FONT_KEY_BITHAM_30_BLACK, 8, 36, 0, w, GTextAlignmentCenter, GColorChromeYellow);
-  text(ctx, "Passer", FONT_KEY_GOTHIC_24_BOLD, 52, 30, 8, w - 16, GTextAlignmentRight, GColorWhite);
-  text(ctx, "Reprendre", FONT_KEY_GOTHIC_28_BOLD, 96, 34, 8, w - 16, GTextAlignmentRight, GColorGreen);
-  text(ctx, "Terminer", FONT_KEY_GOTHIC_24_BOLD, 146, 30, 8, w - 16, GTextAlignmentRight, GColorRed);
-  draw_hr(ctx, 8, h - 34);
+  text(ctx, "Passer", FONT_KEY_GOTHIC_24_BOLD, h / 6 - 17, 30, 8, w - 16, GTextAlignmentRight, T.fg);
+  text(ctx, "Reprendre", FONT_KEY_GOTHIC_28_BOLD, h / 2 - 20, 34, 8, w - 16, GTextAlignmentRight, T.ok);
+  text(ctx, "Terminer", FONT_KEY_GOTHIC_24_BOLD, h * 5 / 6 - 17, 30, 8, w - 16, GTextAlignmentRight, T.bad);
+  text(ctx, "En pause", FONT_KEY_GOTHIC_18, 58, 22, 8, w - 16, GTextAlignmentLeft, T.dim);
+  draw_hr(ctx, 8, h - 78);
 }
 
 static void draw(Layer *l, GContext *ctx) {
   GRect b = layer_get_bounds(l);
-  graphics_context_set_fill_color(ctx, GColorBlack);
+  int w = b.size.w - BAR_W, h = b.size.h;
+  graphics_context_set_fill_color(ctx, T.bg);
   graphics_fill_rect(ctx, b, 0, GCornerNone);
-  if (s_paused) draw_pause(ctx, b.size.w, b.size.h);
-  else if (s_phase == PH_WORK) draw_work(ctx, b.size.w, b.size.h);
-  else if (s_phase == PH_REST) draw_rest(ctx, b.size.w, b.size.h);
-  else draw_summary(ctx, b.size.w, b.size.h);
+  Icon up = IC_NONE, sel = IC_NONE, down = IC_NONE;
+  if (s_paused) {
+    draw_pause(ctx, w, h);
+    up = IC_SKIP; sel = IC_PLAY; down = IC_STOP;
+  } else if (s_phase == PH_WORK) {
+    draw_work(ctx, w, h);
+    sel = IC_CHECK;
+    if (can_undo()) up = IC_UNDO;
+  } else if (s_phase == PH_REST) {
+    draw_rest(ctx, w, h);
+    sel = s_final ? IC_CHECK : IC_PLAY;
+    if (s_editable) { up = IC_PLUS; down = IC_MINUS; }
+  } else {
+    draw_summary(ctx, w, h);
+    sel = IC_CHECK;
+  }
+  if (!s_paused && s_phase != PH_SUMMARY) theme_draw_icon(ctx, GPoint(11, 14), IC_PAUSE, T.dim);  // bouton de gauche
+  theme_draw_bar(ctx, b, up, sel, down);
 }
 
 // ---------------------------------------------------------------- boutons
@@ -493,6 +534,9 @@ static void on_up(ClickRecognizerRef r, void *ctx) {
     if (click_number_of_clicks_counted(r) > 1) return;
     set_paused(false);
     skip();
+  } else if (can_undo()) {
+    if (click_number_of_clicks_counted(r) > 1) return;
+    undo_start();
   } else if (s_phase == PH_REST && s_editable && s_done < 999) {
     s_done++;
   }
@@ -539,6 +583,7 @@ static void load(Window *w) {
   layer_add_child(root, s_layer);
 
   time_ms(&s_t0_s, &s_t0_ms);
+  s_wall = 0;
   s_paused = s_final = s_editable = false;
   s_pause_total = 0;
   s_last_sec = (uint32_t)-1;
@@ -571,7 +616,7 @@ static void unload(Window *w) {
 void session_push(uint8_t index) {
   if (s_window || !store_program_load(index, &s_prg)) return;
   s_window = window_create();
-  window_set_background_color(s_window, GColorBlack);
+  window_set_background_color(s_window, T.bg);
   window_set_click_config_provider(s_window, clicks);
   window_set_window_handlers(s_window, (WindowHandlers){.load = load, .unload = unload});
   window_stack_push(s_window, true);

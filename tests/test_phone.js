@@ -28,7 +28,7 @@ var L = {}, H = {}, sent = [], opened;
 global.localStorage = { getItem: function(k) { return k in L ? L[k] : null; }, setItem: function(k, v) { L[k] = String(v); }, removeItem: function(k) { delete L[k]; } };
 global.Pebble = { addEventListener: function(n, f) { H[n] = f; }, openURL: function(u) { opened = u; }, sendAppMessage: function(m, ok) { sent.push(m); ok(); } };
 require('../src/pkjs/index');
-H.ready(); assert.ok(sent[0].SETTINGS && sent[sent.length - 1].READY); assert.strictEqual(sent[sent.length - 2].PRG_COUNT, 4);
+H.ready(); assert.ok(sent[0].SETTINGS && sent[sent.length - 1].READY); assert.strictEqual(sent[sent.length - 2].PRG_COUNT, 5);
 function block(rank, last, data) { return [0x40, 0x42, 0x0f, 0, rank, 0, last ? 1 : 0, data.length].concat(data); }
 var b0 = block(0, false, log.slice(0, 100)), b1 = block(1, true, log.slice(100));
 sent.length = 0;
