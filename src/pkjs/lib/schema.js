@@ -3,7 +3,7 @@ module.exports = {
   Step: {"exercise": [1, "uint32", false], "mode": [2, "uint32", false], "rest_s": [3, "uint32", false], "weight": [4, "uint32", false], "targets": [5, "uint32", true], "name": [6, "string", false]},
   Block: {"rounds": [1, "uint32", false], "rest_s": [2, "uint32", false], "steps": [3, "Step", true]},
   Program: {"name": [1, "string", false], "blocks": [2, "Block", true]},
-  Settings: {"hr_max": [1, "uint32", false], "hr_alert": [2, "uint32", false], "prep_s": [3, "uint32", false], "vibrate": [4, "bool", false], "auto_start": [5, "bool", false], "record": [6, "bool", false], "day": [7, "bool", false], "gps": [8, "bool", false]},
+  Settings: {"hr_max": [1, "uint32", false], "hr_alert": [2, "uint32", false], "prep_s": [3, "uint32", false], "vibrate": [4, "bool", false], "auto_start": [5, "bool", false], "record": [6, "bool", false], "theme": [7, "uint32", false], "gps": [8, "bool", false], "dark": [9, "uint32", false], "dark_from": [10, "uint32", false], "dark_to": [11, "uint32", false]},
   Start: {"unix_time": [1, "fixed32", false], "name": [2, "string", false]},
   SetStart: {"t": [1, "uint32", false], "exercise": [2, "uint32", false], "mode": [3, "uint32", false], "target": [4, "uint32", false], "block": [5, "uint32", false], "step": [6, "uint32", false], "round": [7, "uint32", false], "rounds": [8, "uint32", false], "weight": [9, "uint32", false], "name": [10, "string", false], "run": [11, "uint32", false]},
   AccelBatch: {"end_ms": [1, "uint32", false], "rate": [2, "uint32", false], "deltas": [3, "sint32", true]},

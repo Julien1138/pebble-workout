@@ -9,7 +9,7 @@ Chaque exigence a un numéro stable et un statut :
 - **Reporté** : prévu, mais pas dans la première version.
 - **Abandonné** : écarté par Julien.
 
-La colonne « Réalisé » dit ce que la version 0.2.0 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
+La colonne « Réalisé » dit ce que la version 0.2.1 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
 
 ## 1. Programmes
 
@@ -50,7 +50,8 @@ La colonne « Réalisé » dit ce que la version 0.2.0 contient. Elle a tourné 
 | ECR-1 | Chaque exercice a une animation, dans le style de Grease the Groove. | Demandé | Oui, 36 mouvements |
 | ECR-2 | Le rôle de chaque bouton est indiqué par une icône placée en face de lui. | Demandé | Oui |
 | ECR-4 | La bande des icônes est étroite : 20 pixels au lieu de 34 sur la Time 2. | Demandé, largeur à valider | Oui |
-| ECR-3 | Le mode jour (fond blanc) et le mode nuit (fond noir) se choisissent dans les réglages. | À valider | Oui |
+| ECR-3 | L'affichage a trois modes au choix dans les réglages : jour (fond blanc), nuit (fond noir) et système. | Demandé | Oui |
+| ECR-5 | Le mode système suit le mode sombre réglé pour la montre dans l'app Pebble, horaires compris. Il faut l'app 1.16 ou plus récente ; si le réglage est illisible, la montre reste en mode nuit. | À valider | Oui, à essayer en vrai |
 
 ## 4. Cœur, mouvements et GPS
 
@@ -127,3 +128,4 @@ Ils sont définis dans `proto/workout.proto`. La montre envoie `ToPhone` (blocs 
 | 30 décembre 2026, retouche | Mention « À venir » sur l'écran d'annonce. Choix de Julien relevés dans le document : app Android dans une deuxième étape, fusion à moins d'une heure, saisie gardée jusqu'à la fin du repos. |
 | 30 décembre 2026, plugins | Propositions : Health Bridge et plugin d'enregistrement de fichiers. |
 | 30 décembre 2026, version 0.2.0 | Julien lance le développement, puis demande de faire sans plugins : plugin de fichiers et Health Bridge abandonnés. Protobuf, trace GPS et règle sans téléphone réalisés. |
+| 30 décembre 2026, version 0.2.1 | Mode système ajouté. Réglage « Mise en position » renommé « Temps pour se placer ». |

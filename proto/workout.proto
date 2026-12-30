@@ -24,6 +24,8 @@ message Program {
   string name = 1;
   repeated Block blocks = 2;
 }
+enum Theme { NIGHT = 0; DAY = 1; SYSTEM = 2; }
+enum DarkMode { DARK_OFF = 0; DARK_ON = 1; DARK_SCHEDULED = 2; }
 message Settings {
   uint32 hr_max = 1;
   uint32 hr_alert = 2;          // 0 = pas d'alerte
@@ -31,8 +33,12 @@ message Settings {
   bool vibrate = 4;
   bool auto_start = 5;
   bool record = 6;              // accéléromètre
-  bool day = 7;
+  Theme theme = 7;
   bool gps = 8;
+  // Mode sombre de la montre, lu dans l'app Pebble ; sert au thème SYSTEM.
+  DarkMode dark = 9;
+  uint32 dark_from = 10;        // minutes depuis minuit, si DARK_SCHEDULED
+  uint32 dark_to = 11;
 }
 
 // ------------------------------------------------------------ journal de séance

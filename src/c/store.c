@@ -1,4 +1,5 @@
 #include "store.h"
+#include "dark.h"
 #include "nanopb/pb_decode.h"
 #include "nanopb/pb_encode.h"
 
@@ -13,7 +14,7 @@ void settings_load(void) {
   pb_istream_t in = pb_istream_from_buffer(b, n > 0 ? n : 0);
   if (n > 0 && pb_decode(&in, workout_Settings_fields, &g_settings) && g_settings.hr_max) return;
   g_settings = (Settings){.hr_max = 190, .prep_s = 5, .vibrate = true, .auto_start = true, .record = true,
-                          .gps = true};
+                          .gps = true, .dark = workout_DarkMode_DARK_ON};
 }
 
 void settings_save(const Settings *s) {
@@ -21,6 +22,19 @@ void settings_save(const Settings *s) {
   g_settings = *s;
   pb_ostream_t out = pb_ostream_from_buffer(b, sizeof b);
   if (pb_encode(&out, workout_Settings_fields, s)) persist_write_data(KEY_SETTINGS, b, out.bytes_written);
+}
+
+// Le SDK 4.44 ne donne pas encore dark_mode_service_peek() : d'ici là, le réglage vient du téléphone
+// et la montre applique elle-même les horaires, donc aussi sans téléphone.
+bool settings_is_day(void) {
+  if (g_settings.theme != workout_Theme_SYSTEM) return g_settings.theme == workout_Theme_DAY;
+#if PBL_API_EXISTS(dark_mode_service_peek)
+  return !dark_mode_service_peek();
+#else
+  time_t now = time(NULL);
+  struct tm *t = localtime(&now);
+  return !dark_at(g_settings.dark, g_settings.dark_from, g_settings.dark_to, t->tm_hour * 60 + t->tm_min);
+#endif
 }
 
 uint8_t store_program_count(void) {

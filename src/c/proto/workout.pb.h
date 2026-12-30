@@ -17,6 +17,18 @@ typedef enum _workout_Mode {
     workout_Mode_OPEN = 3
 } workout_Mode;
 
+typedef enum _workout_Theme {
+    workout_Theme_NIGHT = 0,
+    workout_Theme_DAY = 1,
+    workout_Theme_SYSTEM = 2
+} workout_Theme;
+
+typedef enum _workout_DarkMode {
+    workout_DarkMode_DARK_OFF = 0,
+    workout_DarkMode_DARK_ON = 1,
+    workout_DarkMode_DARK_SCHEDULED = 2
+} workout_DarkMode;
+
 typedef enum _workout_GpsMode {
     workout_GpsMode_OFF = 0,
     workout_GpsMode_WARM = 1,
@@ -51,8 +63,12 @@ typedef struct _workout_Settings {
     bool vibrate;
     bool auto_start;
     bool record; /* accéléromètre */
-    bool day;
+    workout_Theme theme;
     bool gps;
+    /* Mode sombre de la montre, lu dans l'app Pebble ; sert au thème SYSTEM. */
+    workout_DarkMode dark;
+    uint32_t dark_from; /* minutes depuis minuit, si DARK_SCHEDULED */
+    uint32_t dark_to;
 } workout_Settings;
 
 typedef struct _workout_Start {
@@ -198,6 +214,14 @@ extern "C" {
 #define _workout_Mode_MAX workout_Mode_OPEN
 #define _workout_Mode_ARRAYSIZE ((workout_Mode)(workout_Mode_OPEN+1))
 
+#define _workout_Theme_MIN workout_Theme_NIGHT
+#define _workout_Theme_MAX workout_Theme_SYSTEM
+#define _workout_Theme_ARRAYSIZE ((workout_Theme)(workout_Theme_SYSTEM+1))
+
+#define _workout_DarkMode_MIN workout_DarkMode_DARK_OFF
+#define _workout_DarkMode_MAX workout_DarkMode_DARK_SCHEDULED
+#define _workout_DarkMode_ARRAYSIZE ((workout_DarkMode)(workout_DarkMode_DARK_SCHEDULED+1))
+
 #define _workout_GpsMode_MIN workout_GpsMode_OFF
 #define _workout_GpsMode_MAX workout_GpsMode_ON
 #define _workout_GpsMode_ARRAYSIZE ((workout_GpsMode)(workout_GpsMode_ON+1))
@@ -206,6 +230,8 @@ extern "C" {
 
 
 
+#define workout_Settings_theme_ENUMTYPE workout_Theme
+#define workout_Settings_dark_ENUMTYPE workout_DarkMode
 
 
 #define workout_SetStart_mode_ENUMTYPE workout_Mode
@@ -232,7 +258,7 @@ extern "C" {
 #define workout_Step_init_default                {0, _workout_Mode_MIN, 0, 0, {{NULL}, NULL}, ""}
 #define workout_Block_init_default               {0, 0, {{NULL}, NULL}}
 #define workout_Program_init_default             {"", {{NULL}, NULL}}
-#define workout_Settings_init_default            {0, 0, 0, 0, 0, 0, 0, 0}
+#define workout_Settings_init_default            {0, 0, 0, 0, 0, 0, _workout_Theme_MIN, 0, _workout_DarkMode_MIN, 0, 0}
 #define workout_Start_init_default               {0, ""}
 #define workout_SetStart_init_default            {0, 0, _workout_Mode_MIN, 0, 0, 0, 0, 0, 0, "", 0}
 #define workout_AccelBatch_init_default          {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
@@ -253,7 +279,7 @@ extern "C" {
 #define workout_Step_init_zero                   {0, _workout_Mode_MIN, 0, 0, {{NULL}, NULL}, ""}
 #define workout_Block_init_zero                  {0, 0, {{NULL}, NULL}}
 #define workout_Program_init_zero                {"", {{NULL}, NULL}}
-#define workout_Settings_init_zero               {0, 0, 0, 0, 0, 0, 0, 0}
+#define workout_Settings_init_zero               {0, 0, 0, 0, 0, 0, _workout_Theme_MIN, 0, _workout_DarkMode_MIN, 0, 0}
 #define workout_Start_init_zero                  {0, ""}
 #define workout_SetStart_init_zero               {0, 0, _workout_Mode_MIN, 0, 0, 0, 0, 0, 0, "", 0}
 #define workout_AccelBatch_init_zero             {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
@@ -290,8 +316,11 @@ extern "C" {
 #define workout_Settings_vibrate_tag             4
 #define workout_Settings_auto_start_tag          5
 #define workout_Settings_record_tag              6
-#define workout_Settings_day_tag                 7
+#define workout_Settings_theme_tag               7
 #define workout_Settings_gps_tag                 8
+#define workout_Settings_dark_tag                9
+#define workout_Settings_dark_from_tag           10
+#define workout_Settings_dark_to_tag             11
 #define workout_Start_unix_time_tag              1
 #define workout_Start_name_tag                   2
 #define workout_SetStart_t_tag                   1
@@ -394,8 +423,11 @@ X(a, STATIC,   SINGULAR, UINT32,   prep_s,            3) \
 X(a, STATIC,   SINGULAR, BOOL,     vibrate,           4) \
 X(a, STATIC,   SINGULAR, BOOL,     auto_start,        5) \
 X(a, STATIC,   SINGULAR, BOOL,     record,            6) \
-X(a, STATIC,   SINGULAR, BOOL,     day,               7) \
-X(a, STATIC,   SINGULAR, BOOL,     gps,               8)
+X(a, STATIC,   SINGULAR, UENUM,    theme,             7) \
+X(a, STATIC,   SINGULAR, BOOL,     gps,               8) \
+X(a, STATIC,   SINGULAR, UENUM,    dark,              9) \
+X(a, STATIC,   SINGULAR, UINT32,   dark_from,        10) \
+X(a, STATIC,   SINGULAR, UINT32,   dark_to,          11)
 #define workout_Settings_CALLBACK NULL
 #define workout_Settings_DEFAULT NULL
 
@@ -616,9 +648,9 @@ extern const pb_msgdesc_t workout_ToWatch_msg;
 #define workout_RunPoint_size                    18
 #define workout_SetResult_size                   46
 #define workout_SetStart_size                    89
-#define workout_Settings_size                    28
+#define workout_Settings_size                    42
 #define workout_Start_size                       38
-#define workout_ToWatch_size                     1074
+#define workout_ToWatch_size                     1088
 
 #ifdef __cplusplus
 } /* extern "C" */

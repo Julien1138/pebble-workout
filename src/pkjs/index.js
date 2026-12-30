@@ -43,7 +43,7 @@ function pump() {
     setTimeout(function() { busy = false; pump(); }, 500);
   });
 }
-function sendSettings() { send({ settings: pack.settingsMessage(settings()) }); }
+function sendSettings() { send({ settings: pack.settingsMessage(settings(), get('dark', null)) }); }
 function sendPrograms() {
   var n = 0;
   programs().slice(0, 16).forEach(function(p) {
@@ -133,10 +133,28 @@ Pebble.addEventListener('appmessage', function(e) {
   if (m.chunks.length && m.chunks.every(storeBlock)) send({ ack: m.seq });
 });
 
+// Mode sombre réglé sur la montre, que l'app Pebble connaît (version 1.16 ou plus récente).
+function watchDark() {
+  if (!Pebble.subscribeToSource) return;
+  try {
+    Pebble.subscribeToSource({
+      category: 'watch', item: 'text_setting', properties: ['value'],
+      onData: function(d) {
+        var dark = pack.readDark(d.instances);
+        if (!dark || JSON.stringify(dark) === JSON.stringify(get('dark', null))) return;
+        put('dark', dark);
+        sendSettings();
+      },
+      onError: function(e) { console.log('mode sombre : ' + (e.message || e.code)); }
+    });
+  } catch (e) { console.log('mode sombre : ' + e.message); }
+}
+
 Pebble.addEventListener('ready', function() {
   sendSettings();
   sendPrograms();
   send({ ready: true });
+  watchDark();
 });
 
 // ------------------------------------------------------------- page de configuration
@@ -148,7 +166,7 @@ Pebble.addEventListener('showConfiguration', function() {
     var t = s.sets.some(function(x) { return x.run; }) ? gps.points(s.id) : [];
     if (t.length && t.length * 45 <= left) { tracks[s.id] = t; left -= t.length * 45; }
   });
-  var state = { settings: settings(), programs: programs(), sessions: list, raws: raws, tracks: tracks };
+  var state = { settings: settings(), programs: programs(), sessions: list, raws: raws, tracks: tracks, dark: !!get('dark', null) };
   var emulator = !Pebble || Pebble.platform === 'pypkjs';
   var html = page
     .replace('"__STATE__"', function() { return JSON.stringify(state).replace(/</g, '\\u003c'); })

@@ -2,6 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include "../src/c/program.h"
+#include "../src/c/dark.h"
 #include "../src/c/nanopb/pb_decode.h"
 #include "../src/c/nanopb/pb_encode.h"
 #include "../src/c/proto/workout.pb.h"
@@ -30,7 +31,11 @@ int main(int argc, char **argv) {
     static workout_ToWatch m;
     pb_istream_t in = pb_istream_from_buffer(d, n);
     if (!pb_decode(&in, workout_ToWatch_fields, &m) || !m.has_settings) return 1;
-    printf("%d %d %d %d%d%d%d%d\n", (int)m.settings.hr_max, (int)m.settings.hr_alert, (int)m.settings.prep_s, m.settings.vibrate, m.settings.auto_start, m.settings.record, m.settings.day, m.settings.gps);
+    printf("%d %d %d %d%d%d%d%d\n", (int)m.settings.hr_max, (int)m.settings.hr_alert, (int)m.settings.prep_s, m.settings.vibrate, m.settings.auto_start, m.settings.record, (int)m.settings.theme, m.settings.gps);
+    if (m.settings.dark) {  // minutes sombres dans la journée, puis état à 0 h et à midi
+      int n = 0; for (int i = 0; i < 1440; i++) n += dark_at(m.settings.dark, m.settings.dark_from, m.settings.dark_to, i);
+      printf("%d %d %d\n", n, dark_at(m.settings.dark, m.settings.dark_from, m.settings.dark_to, 0), dark_at(m.settings.dark, m.settings.dark_from, m.settings.dark_to, 720));
+    }
     return 0;
   }
   if (!program_parse(&p, d, n)) { puts("REFUSE"); return 1; }

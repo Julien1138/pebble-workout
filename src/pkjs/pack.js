@@ -33,9 +33,22 @@ function packProgram(p) {
   return out;
 }
 
-function settingsMessage(s) {
+// Réglage de la montre lu dans l'app Pebble (source watch/text_setting) -> { mode, from, to }.
+// null si l'app ou la montre ne le connaît pas.
+function readDark(instances) {
+  var v = {};
+  instances.forEach(function(i) { var p = i.properties.value; v[i.instanceId] = p && p.shortText && p.shortText.text; });
+  var mode = ['Off', 'On', 'Schedule'].indexOf(v.darkMode);
+  if (mode < 0) return null;
+  var h = /^(\d+):(\d+)-(\d+):(\d+)$/.exec(v.darkModeSchedule || '') || [0, 19, 0, 7, 0];
+  return { mode: mode, from: h[1] * 60 + +h[2], to: h[3] * 60 + +h[4] };
+}
+
+function settingsMessage(s, dark) {
+  dark = dark || { mode: 1, from: 0, to: 0 };  // inconnu : mode nuit
   return { hr_max: clamp(s.hrMax, 100, 230), hr_alert: clamp(s.hrAlert, 0, 230), prep_s: clamp(s.prep, 0, 60),
-           vibrate: !!s.vibrate, auto_start: !!s.autoStart, record: !!s.record, day: s.theme === 'day', gps: !!s.gps };
+           vibrate: !!s.vibrate, auto_start: !!s.autoStart, record: !!s.record, theme: Math.max(0, ['night', 'day', 'system'].indexOf(s.theme)), gps: !!s.gps,
+           dark: dark.mode, dark_from: dark.from, dark_to: dark.to };
 }
 
 // Journal complet -> séance. Avec withAcc, chaque série porte ses échantillons [t_ms, x, y, z] (mG).
@@ -87,4 +100,4 @@ function parseLog(bytes, withAcc) {
   return S;
 }
 
-module.exports = { packProgram: packProgram, settingsMessage: settingsMessage, parseLog: parseLog, name31: name31 };
+module.exports = { packProgram: packProgram, settingsMessage: settingsMessage, readDark: readDark, parseLog: parseLog, name31: name31 };

@@ -12,7 +12,16 @@ defs.programs.forEach(function(p) {
 assert.throws(function() { pack.packProgram({ name: 'x', blocks: [] }); });
 assert.strictEqual(pack.name31('éééééééééééééééééééé').length, 15);
 fs.writeFileSync(tmp, Buffer.from(pb.encode('ToWatch', { settings: pack.settingsMessage(Object.assign({}, defs.settings, { hrAlert: 170, vibrate: false })) })));
-assert.strictEqual(cp.execFileSync(core, ['-settings', tmp]).toString(), '190 170 5 01101\n');
+assert.strictEqual(cp.execFileSync(core, ['-settings', tmp]).toString(), '190 170 5 01101\n1440 1 1\n');
+function setting(id, v) { return { instanceId: id, properties: { value: { shortText: { text: v } } } }; }
+function seen(list) {
+  fs.writeFileSync(tmp, Buffer.from(pb.encode('ToWatch', { settings: pack.settingsMessage(Object.assign({}, defs.settings, { theme: 'system' }), pack.readDark(list)) })));
+  return cp.execFileSync(core, ['-settings', tmp]).toString().split('\n').slice(0, 2);
+}
+assert.deepStrictEqual(seen([setting('darkMode', 'Schedule'), setting('darkModeSchedule', '19:00-07:30')]), ['190 0 5 11121', '750 1 0']);
+assert.deepStrictEqual(seen([setting('darkMode', 'Schedule'), setting('darkModeSchedule', '08:00-20:00')]), ['190 0 5 11121', '720 0 1']);
+assert.deepStrictEqual(seen([setting('darkMode', 'Off')]), ['190 0 5 11121', '']);
+assert.strictEqual(pack.readDark([setting('dndWeekdaySchedule', '00:00-06:00')]), null);
 
 // Séance synthétique, mouvements encodés par nanopb
 function ev(o) { return pb.encode('Journal', { events: [o] }); }
@@ -40,7 +49,10 @@ Object.defineProperty(global, 'navigator', { configurable: true, value: { geoloc
 global.Pebble = { addEventListener: function(n, f) { H[n] = f; }, openURL: function(u) { opened = u; }, sendAppMessage: function(m, ok) { sent.push(pb.decode('ToWatch', m.PB)); ok(); } };
 var clock = T0 * 1000, realNow = Date.now; Date.now = function() { return clock; };
 require('../src/pkjs/index');
+var source; Pebble.subscribeToSource = function(o) { source = o; };
 H.ready(); assert.ok(sent[0].settings && sent[sent.length - 1].ready); assert.strictEqual(sent[sent.length - 2].program_count, 5);
+sent.length = 0; source.onData({ instances: [setting('darkMode', 'On')] }); source.onData({ instances: [setting('darkMode', 'On')] });
+assert.strictEqual(sent.length, 1); assert.strictEqual(sent[0].settings.dark, 1);
 function packet(o) { H.appmessage({ payload: { PB: pb.encode('ToPhone', o) } }); }
 function chunk(rank, last, data) { return { session: T0, rank: rank, last: last, data: data }; }
 var b0 = chunk(0, false, log.slice(0, 100)), b1 = chunk(1, true, log.slice(100));

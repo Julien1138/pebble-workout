@@ -17,6 +17,7 @@ typedef workout_Settings Settings;
 extern Settings g_settings;
 
 void settings_load(void);
+bool settings_is_day(void);  // thème à afficher maintenant
 void settings_save(const Settings *s);
 
 uint8_t store_program_count(void);

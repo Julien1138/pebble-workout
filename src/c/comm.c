@@ -106,7 +106,10 @@ static void inbox(DictionaryIterator *it, void *ctx) {
     s_ready = true;
     s_waiting = false;
   }
-  if (m.has_settings) settings_save(&m.settings);
+  if (m.has_settings) {
+    settings_save(&m.settings);
+    if (s_changed) s_changed();
+  }
   if (m.has_ack) {
     log_ack(m.ack);
     s_waiting = false;

@@ -12,6 +12,7 @@ static uint8_t s_count;
 static char s_names[PRG_MAX][PRG_NAME];
 static char s_info[PRG_MAX][24];
 static Program s_tmp;
+static bool s_day;
 
 static void colors(void);
 
@@ -73,7 +74,8 @@ static void draw_bar(Layer *l, GContext *ctx) {
 }
 
 static void colors(void) {
-  theme_apply(g_settings.day);
+  s_day = settings_is_day();
+  theme_apply(s_day);
   window_set_background_color(s_window, T.bg);
   menu_layer_set_normal_colors(s_menu, T.bg, T.fg);
   menu_layer_set_highlight_colors(s_menu, T.select, PBL_IF_BW_ELSE(T.bg, GColorWhite));
@@ -101,13 +103,15 @@ static void window_unload(Window *w) {
 }
 
 static void tick(struct tm *t, TimeUnits u) {
+  if (settings_is_day() != s_day) colors();  // le mode système vient de basculer
   comm_service();
   if (window_stack_get_top_window() == s_window) layer_mark_dirty(menu_layer_get_layer(s_menu));
 }
 
 int main(void) {
   settings_load();
-  theme_apply(g_settings.day);
+  s_day = settings_is_day();
+  theme_apply(s_day);
   log_init();
   comm_init(reload);
   s_window = window_create();
