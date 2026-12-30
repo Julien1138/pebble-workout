@@ -34,9 +34,11 @@ static void reload(void) {
 }
 
 static uint16_t num_rows(MenuLayer *m, uint16_t section, void *ctx) { return s_count ? s_count : 1; }
-static int16_t row_height(MenuLayer *m, MenuIndex *i, void *ctx) { return s_count ? 54 : 150; }
-static int16_t header_height(MenuLayer *m, uint16_t section, void *ctx) { return 24; }
+static int16_t row_height(MenuLayer *m, MenuIndex *i, void *ctx) { return s_count ? PBL_IF_BW_ELSE(42, PBL_IF_ROUND_ELSE(62, 54)) : 150; }
+static int16_t header_height(MenuLayer *m, uint16_t section, void *ctx) { return PBL_IF_ROUND_ELSE(0, PBL_IF_BW_ELSE(18, 24)); }
 
+#define PAD PBL_IF_ROUND_ELSE(38, PBL_IF_BW_ELSE(5, 8))
+#define ALIGN PBL_IF_ROUND_ELSE(GTextAlignmentCenter, GTextAlignmentLeft)
 static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void *c) {
   GRect b = layer_get_bounds(cell);
   char buf[40];
@@ -44,7 +46,7 @@ static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void
   if (p) snprintf(buf, sizeof buf, "%d à envoyer", p);
   else strcpy(buf, "Workout");
   graphics_context_set_text_color(ctx, T.accent);
-  graphics_draw_text(ctx, buf, fonts_get_system_font(FONT_KEY_GOTHIC_18_BOLD), GRect(8, -2, b.size.w - 16, 22),
+  graphics_draw_text(ctx, buf, fonts_get_system_font(PBL_IF_BW_ELSE(FONT_KEY_GOTHIC_14_BOLD, FONT_KEY_GOTHIC_18_BOLD)), GRect(PAD, -2, b.size.w - 2 * PAD, 22),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
 }
 
@@ -52,14 +54,14 @@ static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *i, void *c) {
   GRect b = layer_get_bounds(cell);
   if (!s_count) {
     graphics_draw_text(ctx, "Aucun programme.\nOuvrez les réglages de Workout dans l'app Pebble du téléphone.",
-                       fonts_get_system_font(FONT_KEY_GOTHIC_24), GRect(8, 0, b.size.w - 16, b.size.h),
+                       fonts_get_system_font(PBL_IF_BW_ELSE(FONT_KEY_GOTHIC_18, FONT_KEY_GOTHIC_24)), GRect(PAD, 0, b.size.w - 2 * PAD, b.size.h),
                        GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);
     return;
   }
-  graphics_draw_text(ctx, s_names[i->row], fonts_get_system_font(FONT_KEY_GOTHIC_24_BOLD), GRect(8, -2, b.size.w - 12, 28),
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
-  graphics_draw_text(ctx, s_info[i->row], fonts_get_system_font(FONT_KEY_GOTHIC_18), GRect(8, 26, b.size.w - 12, 22),
-                     GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
+  graphics_draw_text(ctx, s_names[i->row], fonts_get_system_font(PBL_IF_BW_ELSE(FONT_KEY_GOTHIC_18_BOLD, FONT_KEY_GOTHIC_24_BOLD)), GRect(PAD, PBL_IF_ROUND_ELSE(2, -2), b.size.w - 2 * PAD, 28),
+                     GTextOverflowModeTrailingEllipsis, ALIGN, NULL);
+  graphics_draw_text(ctx, s_info[i->row], fonts_get_system_font(PBL_IF_BW_ELSE(FONT_KEY_GOTHIC_14, FONT_KEY_GOTHIC_18)), GRect(PAD, PBL_IF_BW_ELSE(19, PBL_IF_ROUND_ELSE(30, 26)), b.size.w - 2 * PAD, 22),
+                     GTextOverflowModeTrailingEllipsis, ALIGN, NULL);
 }
 
 static void select_click(MenuLayer *m, MenuIndex *i, void *ctx) {
@@ -74,7 +76,7 @@ static void colors(void) {
   theme_apply(g_settings.day);
   window_set_background_color(s_window, T.bg);
   menu_layer_set_normal_colors(s_menu, T.bg, T.fg);
-  menu_layer_set_highlight_colors(s_menu, T.select, GColorWhite);
+  menu_layer_set_highlight_colors(s_menu, T.select, PBL_IF_BW_ELSE(T.bg, GColorWhite));
 }
 
 static void window_load(Window *w) {

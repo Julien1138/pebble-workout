@@ -6,7 +6,7 @@ Application Pebble Time 2 (`emery`) : programmes de calisthénie, de course à p
 - **Séance** : figure animée, chrono d'effort et de repos, fréquence cardiaque avec zones et alerte.
 - **Mouvements** : l'accéléromètre est enregistré à 25 Hz pendant les exercices (pas pendant la course), avec le nombre de répétitions confirmé, pour mettre au point le comptage automatique. La montre garde tout jusqu'à la confirmation du téléphone.
 
-Boutons : SELECT termine la série ou lance la suivante, HAUT/BAS corrigent les répétitions pendant le repos, RETOUR met en pause (passer, reprendre, terminer).
+Boutons : SELECT termine la série, valide les répétitions puis lance la suivante, HAUT/BAS corrigent les répétitions pendant le repos, RETOUR met en pause (passer, reprendre, terminer).
 
 ## Développer
 

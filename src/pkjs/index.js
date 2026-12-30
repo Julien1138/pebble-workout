@@ -100,7 +100,6 @@ function finish(id, ranks) {
   for (var q = 0; q <= last; q++) localStorage.removeItem('blk_' + id + '_' + q);
   localStorage.removeItem('ranks_' + id);
   prune(RAW_BUDGET);
-  if (S.sets.length) webhook(S, raw);
   console.log('séance ' + id + ' reçue : ' + S.sets.length + ' séries, ' + bytes.length + ' octets');
   return true;
 }
@@ -114,17 +113,6 @@ function prune(budget) {
     used += raw.length;
     if (used > budget) localStorage.removeItem('raw_' + s.id);
   });
-}
-
-function webhook(S, raw) {
-  var url = settings().webhook;
-  if (!/^https?:\/\//.test(url)) return;
-  var x = new XMLHttpRequest();
-  x.open('POST', url);
-  x.setRequestHeader('Content-Type', 'application/json');
-  x.onload = function() { console.log('webhook : ' + x.status); };
-  x.onerror = function() { console.log('webhook injoignable'); };
-  x.send(JSON.stringify({ session: S, raw: raw }));
 }
 
 Pebble.addEventListener('appmessage', function(e) {

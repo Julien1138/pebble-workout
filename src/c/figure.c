@@ -30,19 +30,19 @@ void figure_draw(GContext *ctx, GRect box, const Exercise *e, uint32_t elapsed_m
 
   graphics_context_set_antialiased(ctx, true);
   graphics_context_set_stroke_color(ctx, T.faint);
-  graphics_context_set_stroke_width(ctx, 3);
+  graphics_context_set_stroke_width(ctx, PBL_IF_BW_ELSE(1, 3));
   for (int k = 0; k < e->n_props; k++) {
     const int8_t *p = e->props[k];
     graphics_draw_line(ctx,
         GPoint(box.origin.x + p[0] * box.size.w / 100, box.origin.y + p[1] * box.size.h / 100),
         GPoint(box.origin.x + p[2] * box.size.w / 100, box.origin.y + p[3] * box.size.h / 100));
   }
-  graphics_context_set_stroke_width(ctx, 5);
+  graphics_context_set_stroke_width(ctx, box.size.w < 70 ? 3 : 5);
   graphics_context_set_stroke_color(ctx, e->front ? T.fg : T.dim);
   limb(ctx, 8);
   graphics_context_set_stroke_color(ctx, T.fg);
   limb(ctx, 3);
   graphics_draw_line(ctx, s_pt[1], s_pt[2]);
-  graphics_context_set_fill_color(ctx, GColorOrange);
+  graphics_context_set_fill_color(ctx, PBL_IF_COLOR_ELSE(GColorOrange, T.fg));
   graphics_fill_circle(ctx, s_pt[0], e->head_r * box.size.w / 100);
 }
