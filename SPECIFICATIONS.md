@@ -33,6 +33,7 @@ La colonne « Maquette » dit ce que le brouillon actuel montre déjà. Aucun co
 | SEA-3 | L'annulation est possible pendant 10 secondes, avec le bouton du haut. Le repos reprend là où il en serait, et la série annulée n'est pas enregistrée. | À valider | Oui |
 | SEA-4 | Le repos a deux écrans : la saisie des répétitions de l'exercice précédent, puis, une fois validée, l'annonce de l'exercice suivant. | Demandé | Oui |
 | SEA-5 | Les deux écrans de repos partagent le même chronomètre, qui n'est pas remis à zéro. | Demandé | Oui |
+| SEA-13 | L'écran d'annonce porte la mention « À venir » au-dessus du nom de l'exercice suivant. | Demandé | Oui |
 | SEA-9 | Si la saisie n'est pas validée 10 secondes avant la fin du repos, le nombre affiché est retenu et l'annonce s'affiche. Pour un repos court, c'est à la moitié du repos. | À valider | Oui |
 | SEA-10 | Depuis l'annonce, le bouton du haut revient à la saisie. | À valider | Oui |
 | SEA-11 | Après une série sans répétitions à saisir, l'annonce s'affiche directement. | À valider | Oui |
@@ -128,3 +129,4 @@ Une application de montre peut lire Pebble Health, mais aucune fonction n'est pr
 | 29 décembre 2026 | Demande initiale, puis demande de valider les écrans et l'architecture avant de développer. |
 | 30 décembre 2026 | Mode jour, trois types de course, Google Drive, Protobuf, écran de composition, glisser-déposer, icônes des boutons, annulation d'un départ, trace GPS, règle sans téléphone. Création de ce recueil. |
 | 30 décembre 2026, deuxièmes retours | Deux écrans de repos, bande d'icônes réduite, maquettes Round 2 et Pebble 2 HR, fusion des entraînements, Google Drive reporté, Pebble Health et Google Fit. Choix de Julien relevés dans le document : app Pebble sans compte, répétitions confirmées à la main, résultats gardés sans téléphone, Protobuf, Time 2 seule. |
+| 30 décembre 2026, retouche | Mention « À venir » sur l'écran d'annonce. |

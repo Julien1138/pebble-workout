@@ -399,7 +399,7 @@ static GColor zone_color(void) {
 enum { X0 = 44, INSET = 24, PAUSE_X = 13, PAUSE_Y = 130,
        W_NAME = 20, W_SUB = 50, W_FIG = 78, W_FIG_S = 100, W_GOAL = 96, W_HR = 0, W_CLOCK = 178, W_FOOT = 228,
        C_FIG = 84, C_FIG_S = 80, C_DIST = 88, C_PACE = 120, C_CLOCK = 168, C_FOOT = 214,
-       R_CLOCK = 20, R_NAME = 74, R_NUM = 104, R_NOTE = 176, R_FIG = 108, R_FIG_S = 92, R_GOAL = 124, R_FOOT = 206,
+       R_CLOCK = 20, R_NAME = 74, R_NUM = 104, R_NOTE = 176, N_LABEL = 65, N_NAME = 80, N_FIG = 112, N_FIG_S = 90, N_GOAL = 128, R_FOOT = 206,
        S_TITLE = 24, S_Y = 66, S_DY = 30, NOTE_H = 24 };
 #elif defined(PBL_PLATFORM_DIORITE) || defined(PBL_PLATFORM_FLINT)
 #define F_NAME FONT_KEY_GOTHIC_18_BOLD
@@ -414,7 +414,7 @@ enum { X0 = 44, INSET = 24, PAUSE_X = 13, PAUSE_Y = 130,
 enum { X0 = 0, INSET = 0, PAUSE_X = 8, PAUSE_Y = 11,
        W_NAME = -2, W_SUB = 17, W_FIG = 36, W_FIG_S = 72, W_GOAL = 40, W_HR = 80, W_CLOCK = 112, W_FOOT = 149,
        C_FIG = 38, C_FIG_S = 56, C_DIST = 32, C_PACE = 52, C_CLOCK = 96, C_FOOT = 134,
-       R_CLOCK = -2, R_NAME = 36, R_NUM = 58, R_NOTE = 106, R_FIG = 66, R_FIG_S = 68, R_GOAL = 74, R_FOOT = 146,
+       R_CLOCK = -2, R_NAME = 36, R_NUM = 58, R_NOTE = 106, N_LABEL = 31, N_NAME = 43, N_FIG = 70, N_FIG_S = 68, N_GOAL = 80, R_FOOT = 146,
        S_TITLE = 0, S_Y = 28, S_DY = 22, NOTE_H = 18 };
 #else
 #define F_NAME FONT_KEY_GOTHIC_24_BOLD
@@ -429,7 +429,7 @@ enum { X0 = 0, INSET = 0, PAUSE_X = 8, PAUSE_Y = 11,
 enum { X0 = 2, INSET = 0, PAUSE_X = 11, PAUSE_Y = 14,
        W_NAME = -3, W_SUB = 23, W_FIG = 48, W_FIG_S = 100, W_GOAL = 62, W_HR = 106, W_CLOCK = 152, W_FOOT = 203,
        C_FIG = 50, C_FIG_S = 78, C_DIST = 43, C_PACE = 72, C_CLOCK = 134, C_FOOT = 180,
-       R_CLOCK = -1, R_NAME = 50, R_NUM = 76, R_NOTE = 146, R_FIG = 82, R_FIG_S = 102, R_GOAL = 108, R_FOOT = 194,
+       R_CLOCK = -1, R_NAME = 50, R_NUM = 76, R_NOTE = 146, N_LABEL = 44, N_NAME = 60, N_FIG = 92, N_FIG_S = 96, N_GOAL = 114, R_FOOT = 194,
        S_TITLE = 2, S_Y = 40, S_DY = 28, NOTE_H = 22 };
 #endif
 
@@ -561,10 +561,11 @@ static void draw_next(GContext *ctx, int w, int h) {  // 2e écran : exercice su
   draw_rest_clock(ctx, w);
   const Step *s = program_step(&s_prg, s_cur);
   fmt_target(tg, sizeof tg, s, program_target(&s_prg, s_cur));
-  draw_name(ctx, s, R_NAME, w);
-  figure_draw(ctx, GRect(X0, R_FIG, R_FIG_S, R_FIG_S), exercise_get(s->exercise), phase_ms());
-  int cx = X0 + R_FIG_S;
-  text(ctx, tg, strlen(tg) > 4 ? F_NAME : F_GOAL, R_GOAL, 48, cx, w - cx, GTextAlignmentCenter, T.accent);
+  text(ctx, "À venir", F_SUB, N_LABEL, 22, 0, w, GTextAlignmentCenter, T.dim);
+  draw_name(ctx, s, N_NAME, w);
+  figure_draw(ctx, GRect(X0, N_FIG, N_FIG_S, N_FIG_S), exercise_get(s->exercise), phase_ms());
+  int cx = X0 + N_FIG_S;
+  text(ctx, tg, strlen(tg) > 4 ? F_NAME : F_GOAL, N_GOAL, 48, cx, w - cx, GTextAlignmentCenter, T.accent);
   draw_foot(ctx, s_cur, w);
 }
 
