@@ -94,7 +94,7 @@ La colonne « Maquette » dit ce que le brouillon actuel montre déjà. Aucun co
 
 ## 7. Points à éclaircir
 
-1. **Le téléphone est-il un Android ou un iPhone ?** Sur iPhone, l'app Pebble peut être suspendue en arrière-plan, ce qui peut trouer la trace GPS.
+1. **Le téléphone est supposé être un Android**, ce que Julien doit confirmer. Sur iPhone, l'app Pebble peut être suspendue en arrière-plan, ce qui peut trouer la trace GPS.
 2. **La trace GPS avec l'écran du téléphone éteint** est à essayer en vrai avant de s'engager sur CAP-3.
 3. **L'autonomie** avec le cœur mesuré en continu est à mesurer sur la montre.
 
