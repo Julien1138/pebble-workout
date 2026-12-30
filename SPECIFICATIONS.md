@@ -34,7 +34,7 @@ La colonne « Maquette » dit ce que le brouillon actuel montre déjà. Aucun co
 | SEA-4 | Le repos a deux écrans : la saisie des répétitions de l'exercice précédent, puis, une fois validée, l'annonce de l'exercice suivant. | Demandé | Oui |
 | SEA-5 | Les deux écrans de repos partagent le même chronomètre, qui n'est pas remis à zéro. | Demandé | Oui |
 | SEA-13 | L'écran d'annonce porte la mention « À venir » au-dessus du nom de l'exercice suivant. | Demandé | Oui |
-| SEA-9 | Si la saisie n'est pas validée 10 secondes avant la fin du repos, le nombre affiché est retenu et l'annonce s'affiche. Pour un repos court, c'est à la moitié du repos. | À valider | Oui |
+| SEA-9 | Si la saisie n'est pas validée, elle reste affichée jusqu'à la fin du repos, sans annonce. Le nombre affiché est retenu et l'exercice suivant démarre. | Demandé | Oui |
 | SEA-10 | Depuis l'annonce, le bouton du haut revient à la saisie. | À valider | Oui |
 | SEA-11 | Après une série sans répétitions à saisir, l'annonce s'affiche directement. | À valider | Oui |
 | SEA-12 | Après la dernière série, la montre attend la validation des répétitions avant le bilan. | À valider | Oui |
@@ -78,15 +78,15 @@ La colonne « Maquette » dit ce que le brouillon actuel montre déjà. Aucun co
 | DON-5 | La montre et le téléphone échangent par AppMessage, le protocole Bluetooth de Pebble, en paquets numérotés, confirmés et renvoyés si besoin. | À valider | Oui |
 | DON-6 | Le contenu des paquets est décrit en Protobuf (nanopb sur la montre). | Demandé | Non, le brouillon a un format binaire maison |
 | DON-7 | Plusieurs entraînements à la suite dans la même journée sont fusionnés en une seule séance enregistrée. | Demandé | Oui |
-| DON-8 | La fusion s'applique si moins d'une heure sépare deux entraînements, quel que soit le programme. Le détail garde chaque programme séparé. | À valider | Oui |
+| DON-8 | La fusion s'applique si moins d'une heure sépare deux entraînements, quel que soit le programme. Le détail garde chaque programme séparé. | Demandé | Oui |
 
 ### Pebble Health et Google Fit
 
 | N° | Exigence | Statut | Maquette |
 |---|---|---|---|
 | SAN-1 | L'application s'intègre à Pebble Health, à sa synchronisation avec Google Fit, ou aux deux. | Demandé | Partiel |
-| SAN-2 | Le cœur mesuré pendant la séance et les pas passent par Pebble Health, que l'app Pebble copie vers Health Connect, lu par Google Fit. | À valider | Cœur mesuré, copie non essayée |
-| SAN-3 | Une petite app Android inscrit chaque séance (nom, durée, type) dans Health Connect, dans une deuxième étape. | À valider | Non |
+| SAN-2 | Le cœur mesuré pendant la séance et les pas passent par Pebble Health, que l'app Pebble copie vers Health Connect, lu par Google Fit. | Demandé | Cœur mesuré, copie non essayée |
+| SAN-3 | Une petite app Android inscrit chaque séance (nom, durée, type) dans Health Connect, dans une deuxième étape. | Demandé | Non |
 | SAN-4 | Une course détectée par la montre et inscrite par l'app Android n'apparaît qu'une fois. | À valider | Non |
 
 Une application de montre peut lire Pebble Health, mais aucune fonction n'est prévue pour y écrire une séance. L'accès direct à Google Fit est fermé aux nouvelles applications depuis mai 2024. Health Connect est donc la voie retenue.
@@ -129,4 +129,4 @@ Une application de montre peut lire Pebble Health, mais aucune fonction n'est pr
 | 29 décembre 2026 | Demande initiale, puis demande de valider les écrans et l'architecture avant de développer. |
 | 30 décembre 2026 | Mode jour, trois types de course, Google Drive, Protobuf, écran de composition, glisser-déposer, icônes des boutons, annulation d'un départ, trace GPS, règle sans téléphone. Création de ce recueil. |
 | 30 décembre 2026, deuxièmes retours | Deux écrans de repos, bande d'icônes réduite, maquettes Round 2 et Pebble 2 HR, fusion des entraînements, Google Drive reporté, Pebble Health et Google Fit. Choix de Julien relevés dans le document : app Pebble sans compte, répétitions confirmées à la main, résultats gardés sans téléphone, Protobuf, Time 2 seule. |
-| 30 décembre 2026, retouche | Mention « À venir » sur l'écran d'annonce. |
+| 30 décembre 2026, retouche | Mention « À venir » sur l'écran d'annonce. Choix de Julien relevés dans le document : app Android dans une deuxième étape, fusion à moins d'une heure, saisie gardée jusqu'à la fin du repos. |

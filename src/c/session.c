@@ -16,7 +16,6 @@
 #define HR_LOG_S 5
 #define RUN_LOG_S 10
 #define NO_COUNTDOWN 0
-#define ANNOUNCE_MS 10000  // l'annonce s'affiche au plus tard à ce moment avant la reprise
 #define UNDO_MS 10000  // délai pour annuler un départ par erreur
 
 typedef enum { PH_REST, PH_WORK, PH_SUMMARY } Phase;
@@ -42,7 +41,6 @@ static bool s_editable;     // la série précédente attend sa correction
 static uint16_t s_done;
 static Cursor s_prev;       // série à laquelle se rapporte la saisie
 static bool s_entry;        // repos : saisie des répétitions, puis annonce de la suite
-static bool s_auto_shown;   // l'annonce s'est déjà affichée seule pendant ce repos
 static bool s_undo, s_undo_editable;  // la série vient d'un repos auquel on peut revenir
 static uint32_t s_undo_start;
 static uint8_t s_last_ex;
@@ -187,7 +185,6 @@ static void enter_summary(uint8_t status) {
 static void enter_rest(uint32_t ms) {
   s_rest_ms = ms;
   s_entry = s_editable;
-  s_auto_shown = false;
   start_phase(PH_REST);
 }
 
@@ -220,8 +217,7 @@ static void undo_start(void) {
   accel_set(false);
   rec(LOG_CANCEL); rec_end();
   s_editable = s_undo_editable;
-  s_entry = false;
-  if (s_editable) s_tot_reps -= s_done;
+  if (s_editable) s_tot_reps -= s_done;  // s_entry inchangé : on revient à l'écran quitté
   start_phase(PH_REST);
   if (s_rest_ms != NO_COUNTDOWN && now_ms() - s_undo_start + 3000 < s_rest_ms) s_phase_start = s_undo_start;
   else s_rest_ms = NO_COUNTDOWN;
@@ -307,10 +303,7 @@ static void frame(void *ctx) {
         if (g_settings.auto_start) enter_work();
         else { vibe_double(); s_rest_ms = NO_COUNTDOWN; }
       } else {
-        uint32_t left = s_rest_ms - e, limit = s_rest_ms / 2 < ANNOUNCE_MS ? s_rest_ms / 2 : ANNOUNCE_MS;
-        if (s_entry && !s_auto_shown && left <= limit) s_entry = false;  // le nombre affiché est retenu
-        if (left <= limit) s_auto_shown = true;
-        countdown_cue(left);
+        countdown_cue(s_rest_ms - e);
       }
     } else if (s_phase == PH_WORK) {
       const Step *st = program_step(&s_prg, s_cur);
@@ -637,7 +630,7 @@ static void on_select(ClickRecognizerRef r, void *ctx) {
   else if (s_paused) set_paused(false);
   else if (s_phase == PH_WORK) { vibe_short(); finish_set(false); }
   else if (s_final) enter_summary(0);
-  else if (s_entry) { s_entry = false; s_auto_shown = true; }  // le chrono de repos continue
+  else if (s_entry) s_entry = false;  // le chrono de repos continue
   else enter_work();
   layer_mark_dirty(s_layer);
 }
@@ -704,7 +697,7 @@ static void load(Window *w) {
   s_last_sec = (uint32_t)-1;
   s_last_reps = 0;
   s_last_ex = 0;
-  s_entry = s_auto_shown = false;
+  s_entry = false;
   s_hr = s_hr_max = 0;
   s_hr_alert_at = s_hr_sum = s_hr_n = 0;
   s_tot_dist = s_tot_reps = s_tot_ms = 0;
