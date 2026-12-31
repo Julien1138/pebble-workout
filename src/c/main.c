@@ -45,7 +45,7 @@ static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void
   char buf[40];
   uint16_t p = log_pending();
   if (p) snprintf(buf, sizeof buf, "%d à envoyer", p);
-  else strcpy(buf, "Workout");
+  else strcpy(buf, "Workout builder");
   graphics_context_set_text_color(ctx, T.accent);
   graphics_draw_text(ctx, buf, fonts_get_system_font(PBL_IF_BW_ELSE(FONT_KEY_GOTHIC_14_BOLD, FONT_KEY_GOTHIC_18_BOLD)), GRect(PAD, -2, b.size.w - 2 * PAD, 22),
                      GTextOverflowModeTrailingEllipsis, GTextAlignmentLeft, NULL);
@@ -54,7 +54,7 @@ static void draw_header(GContext *ctx, const Layer *cell, uint16_t section, void
 static void draw_row(GContext *ctx, const Layer *cell, MenuIndex *i, void *c) {
   GRect b = layer_get_bounds(cell);
   if (!s_count) {
-    graphics_draw_text(ctx, "Aucun programme.\nOuvrez les réglages de Workout dans l'app Pebble du téléphone.",
+    graphics_draw_text(ctx, "Aucun programme.\nOuvrez les réglages de Workout builder dans l'app Pebble du téléphone.",
                        fonts_get_system_font(PBL_IF_BW_ELSE(FONT_KEY_GOTHIC_18, FONT_KEY_GOTHIC_24)), GRect(PAD, 0, b.size.w - 2 * PAD, b.size.h),
                        GTextOverflowModeWordWrap, GTextAlignmentLeft, NULL);
     return;

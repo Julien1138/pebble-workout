@@ -1,4 +1,4 @@
-# Workout : recueil des spécifications
+# Workout builder : recueil des spécifications
 
 Application de sport pour Pebble Time 2. Version du 30 décembre 2026.
 
@@ -9,7 +9,7 @@ Chaque exigence a un numéro stable et un statut :
 - **Reporté** : prévu, mais pas dans la première version.
 - **Abandonné** : écarté par Julien.
 
-La colonne « Réalisé » dit ce que la version 0.3.0 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
+La colonne « Réalisé » dit ce que la version 0.3.1 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
 
 ## 1. Programmes
 
@@ -132,3 +132,5 @@ Ils sont définis dans `proto/workout.proto`. La montre envoie `ToPhone` (blocs 
 | 30 décembre 2026, version 0.2.0 | Julien lance le développement, puis demande de faire sans plugins : plugin de fichiers et Health Bridge abandonnés. Protobuf, trace GPS et règle sans téléphone réalisés. |
 | 30 décembre 2026, version 0.2.1 | Mode système ajouté. Réglage « Mise en position » renommé « Temps pour se placer ». |
 | 31 décembre 2026, version 0.3.0 | Six personnages au choix remplacent la figure en bâtons, trop proche de Grease the Groove. |
+| 31 décembre 2026, publication | Version 0.3.0 mise en ligne sur le store Pebble, visible par tous. |
+| 31 décembre 2026, version 0.3.1 | L'app s'appelle désormais « Workout builder », car d'autres apps du store portent un nom proche de « Workout ». |

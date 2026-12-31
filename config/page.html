@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Workout</title>
+<title>Workout builder</title>
 <style>
 :root{--bg:#14161a;--card:#1f232a;--line:#343a45;--fg:#f1f3f6;--dim:#a3abb8;--acc:#ffb52e;--bad:#ff7a6b;color-scheme:dark}
 *{box-sizing:border-box}
@@ -167,7 +167,7 @@ function trackMap(t){var k=Math.cos(t[0][2]*Math.PI/180),X=t.map(function(p){ret
  v.setAttribute('viewBox','0 0 300 180');v.setAttribute('style','width:100%;margin-top:8px');v.setAttribute('role','img');v.setAttribute('aria-label','Tracé de la course, '+t.length+' points');
  t.forEach(function(p,i){(runs[p[0]]=runs[p[0]]||[]).push((150-w*z/2+(X[i]-x0)*z).toFixed(1)+','+(90-e*z/2+(Y[i]-y0)*z).toFixed(1))});
  for(var r in runs){var l=document.createElementNS(NS,'polyline');l.setAttribute('fill','none');l.setAttribute('stroke','#ffb52e');l.setAttribute('stroke-width','3');l.setAttribute('stroke-linejoin','round');l.setAttribute('points',runs[r].join(' '));v.append(l)}return v}
-function gpx(s,t){var x=function(v){return String(v).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})},o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Workout" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'+x(s.name)+'</name>',run=null;
+function gpx(s,t){var x=function(v){return String(v).replace(/[&<>]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})},o='<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="Workout builder" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>'+x(s.name)+'</name>',run=null;
  t.forEach(function(p){if(p[0]!==run){o+=(run===null?'':'</trkseg>')+'<trkseg>';run=p[0]}o+='<trkpt lat="'+p[2]+'" lon="'+p[3]+'">'+(p[4]===null?'':'<ele>'+p[4]+'</ele>')+'<time>'+new Date(p[1]*1000).toISOString().replace('.000','')+'</time></trkpt>'});return o+'</trkseg></trk></gpx>'}
 function hist(){if(!H.length)return [h('div',{class:'card'},h('h2',{text:'Aucune séance'}),h('p',{class:'dim',text:'Les séances faites sur la montre apparaissent ici, avec les répétitions, les temps et la fréquence cardiaque.'}))];
  return groups().map(function(g){var a=g[0],z=g[g.length-1],id='g'+a.id,sets=[].concat.apply([],g.map(function(s){return s.sets}));

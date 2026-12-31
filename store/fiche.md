@@ -1,12 +1,12 @@
 # Fiche du store Pebble
 
-- App Name : Workout
+- App Name : Workout builder
 - Category : Health & Fitness
-- Version : 0.3.0
+- Version : 0.3.1
 - Small Icon : `icone_80.png` ; Large Icon : `icone_144.png`
 - Screenshots (emery, Pebble Time 2) : `emery_1` à `emery_5`
 - Source Code URL : https://github.com/Julien1138/pebble-workout
-- Release Notes : Première version publiée. / First public release.
+- Release Notes : L'app s'appelle maintenant Workout builder. / The app is now called Workout builder.
 
 ## Description
 

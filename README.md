@@ -1,4 +1,4 @@
-# Workout
+# Workout builder
 
 Application Pebble Time 2 (`emery`) : programmes de calisthénie, de course à pied, ou les deux.
 

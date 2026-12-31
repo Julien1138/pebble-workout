@@ -1,13 +1,13 @@
 {
   "name": "pebble-workout",
   "author": "Julien",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "license": "MIT",
   "keywords": ["pebble-app"],
   "private": true,
   "dependencies": {},
   "pebble": {
-    "displayName": "Workout",
+    "displayName": "Workout builder",
     "uuid": "9b083bd0-5700-41bb-8f27-fce32d09b05f",
     "sdkVersion": "3",
     "enableMultiJS": true,

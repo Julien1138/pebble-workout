@@ -3,7 +3,7 @@
 #include "store.h"
 // L'interpolation entre images clés vient de l'idée de figure.c de "Grease the Groove"
 // (MIT, (c) 2026 João Faraco), étendue à deux bras et deux jambes indépendants.
-// Les six personnages sont propres à Workout. config/figures.js dessine les mêmes pour le
+// Les six personnages sont propres à Workout builder. config/figures.js dessine les mêmes pour le
 // téléphone : garder les deux fichiers identiques, forme par forme.
 
 typedef struct { int32_t x, y; } V;  // positions en 1/16 de pixel, directions sur 256
