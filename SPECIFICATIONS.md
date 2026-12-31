@@ -9,7 +9,7 @@ Chaque exigence a un numéro stable et un statut :
 - **Reporté** : prévu, mais pas dans la première version.
 - **Abandonné** : écarté par Julien.
 
-La colonne « Réalisé » dit ce que la version 0.4.0 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
+La colonne « Réalisé » dit ce que la version 0.4.1 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
 
 ## 1. Programmes
 
@@ -24,6 +24,8 @@ La colonne « Réalisé » dit ce que la version 0.4.0 contient. Elle a tourné 
 | PRG-7 | Un exercice a un objectif par tour (par exemple 12/10/8), un repos, un lest et un nom facultatif. Il se compte en répétitions, en durée, ou il est libre. | À valider | Oui |
 | PRG-8 | La configuration se fait dans l'app Pebble du téléphone, sans compte ni serveur. | Demandé | Oui |
 | PRG-9 | La montre garde jusqu'à 16 programmes, utilisables sans téléphone. | À valider | Oui |
+| PRG-10 | Les programmes et les réglages s'enregistrent automatiquement dans le téléphone pendant la saisie, même si on change d'application ou si on verrouille le téléphone. | Demandé | Oui, à essayer sur le vrai téléphone |
+| PRG-11 | La suppression d'un programme, d'un bloc ou d'un exercice peut être annulée pendant 8 secondes. | À valider | Oui |
 
 ## 2. Déroulé d'une séance
 
@@ -137,3 +139,4 @@ Ils sont définis dans `proto/workout.proto`. La montre envoie `ToPhone` (blocs 
 | 31 décembre 2026, publication | Version 0.3.0 mise en ligne sur le store Pebble, visible par tous. |
 | 31 décembre 2026, version 0.3.1 | L'app s'appelle désormais « Workout builder », car d'autres apps du store portent un nom proche de « Workout ». |
 | 31 décembre 2026, version 0.4.0 | Anglais par défaut sur la montre, dans les réglages et sur la fiche du store. Français au choix. Mise en ligne sur le store le même jour. |
+| 31 décembre 2026, version 0.4.1 | Enregistrement automatique, après la perte de deux programmes. Un « % » dans un nom ne fait plus échouer l'enregistrement. |

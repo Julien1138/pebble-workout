@@ -95,6 +95,13 @@ assert.ok(track.length > 100 && track.every(function(p) { return p[0] === 1 && M
 if (process.argv[3]) fs.writeFileSync(process.argv[3], html);
 H.webviewclosed({ response: encodeURIComponent(JSON.stringify({ settings: { hrMax: 180 }, programs: defs.programs.slice(0, 1), deleted: [T0] })) });
 assert.strictEqual(JSON.parse(L.sessions).length, 0); assert.ok(!Object.keys(L).some(function(k) { return /^(raw|trk)/.test(k); }));
+// Enregistrement automatique : gardé tout de suite, sans fermer la page ; un « % » dans un nom ne fait rien perdre
+var two = defs.programs.concat([{ name: 'Mon 50 % à moi', blocks: [{ rounds: 3, rest: 0, steps: [{ ex: 1, mode: 'reps', targets: [10], rest: 60, weight: 0, name: '' }] }] }]), answer;
+H.configmessage({ data: { save: { settings: { hrMax: 181 }, programs: two } }, respond: function(r) { answer = r; } });
+assert.deepStrictEqual(answer, { ok: true }); assert.strictEqual(JSON.parse(L.programs).length, 6); assert.strictEqual(JSON.parse(L.settings).hrMax, 181);
+L.programs = '[]'; H.webviewclosed({ response: JSON.stringify({ settings: {}, programs: two }) });
+assert.strictEqual(JSON.parse(L.programs)[5].name, 'Mon 50 % à moi');
+
 // Langue : anglais par défaut ; les programmes d'exemple suivent, ceux renommés par l'utilisateur non
 function sentNames() { return sent.filter(function(m) { return m.program; }).map(function(m) { return pb.decode('Program', m.program.program).name; }); }
 function language() { return sent.filter(function(m) { return m.settings; }).pop().settings.language; }

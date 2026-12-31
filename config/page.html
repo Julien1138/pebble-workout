@@ -24,6 +24,8 @@ button:disabled{opacity:.35}
 .figs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.figs label{position:relative;text-align:center;font-size:14px;background:#000;border:2px solid var(--line);border-radius:10px;padding:6px 4px 8px}.figs label:has(:checked){border-color:var(--acc)}.figs input{position:absolute;top:8px;left:8px;margin:0;width:18px;height:18px;accent-color:var(--acc)}.figs canvas{display:block;width:100%}
 .save{position:fixed;bottom:0;left:0;right:0;padding:12px 14px;background:var(--bg);border-top:1px solid var(--line)}
 .save button{width:100%;max-width:612px;display:block;margin:auto;padding:13px}
+#auto{color:var(--dim);font-size:13px;text-align:center;margin-bottom:8px}#auto:empty{display:none}#auto.bad{color:var(--bad)}
+#msg button{margin-left:12px;padding:8px 12px}
 .sw{display:flex;justify-content:space-between;align-items:center;padding:10px 0;gap:12px}
 .sw input{flex:none;width:22px;height:22px;accent-color:var(--acc)}
 .sw input[type=number]{width:90px;height:auto}
@@ -44,10 +46,10 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td{paddi
 .sheet{position:fixed;inset:0;background:#0009;z-index:6;display:flex;align-items:flex-end}
 .sheet>div{background:var(--card);border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:640px;margin:auto auto 0;max-height:90vh;overflow:auto}
 .sheet canvas{width:92px;height:92px;flex:none}
-#msg{z-index:8;position:fixed;left:14px;right:14px;bottom:80px;background:#333a46;border-radius:8px;padding:12px;display:none;z-index:3}
+#msg{z-index:8;position:fixed;left:14px;right:14px;bottom:108px;background:#333a46;border-radius:8px;padding:12px;display:none;z-index:3}
 </style></head><body>
 <nav id="nav"></nav><main id="main"></main><div id="msg" role="status"></div>
-<div class="save"><button class="p" id="save"></button></div>
+<div class="save"><div id="auto" role="status"></div><button class="p" id="save"></button></div>
 <script>
 var EX="__EXERCISES__",ST="__STATE__",RET='__RETURN__';
 (function(){
@@ -61,7 +63,9 @@ function dec(n){n=String(n);return S.lang=='fr'?n.replace('.',','):n}
 var $=function(i){return document.getElementById(i)};
 function h(tag,a){var e=document.createElement(tag),i;for(i in a||{}){if(i=='text')e.textContent=a[i];else if(i.slice(0,2)=='on')e[i]=a[i];else if(a[i]===true)e.setAttribute(i,'');else if(a[i]!==false&&a[i]!=null)e.setAttribute(i,a[i])}
  for(i=2;i<arguments.length;i++){var c=arguments[i];if(Array.isArray(c))c.forEach(function(x){x&&e.append(x)});else if(c)e.append(c)}return e}
-function say(t){var m=$('msg');m.textContent=t;m.style.display='block';clearTimeout(say.t);say.t=setTimeout(function(){m.style.display='none'},3500)}
+function say(t,undo){var m=$('msg'),off=function(){m.style.display='none'};m.replaceChildren(t);if(undo)m.append(btn(_('Undo','Annuler'),function(){off();undo()}));m.style.display='block';clearTimeout(say.t);say.t=setTimeout(off,undo?8000:3500)}
+// Les suppressions sont enregistrées toutes seules : on peut donc les annuler.
+function removal(t,f){var was=JSON.stringify(P),c=cur;f();say(t,function(){P=JSON.parse(was);cur=c;render()})}
 function btn(t,f,c,l){return h('button',{text:t,onclick:f,class:c||'',title:l,'aria-label':l,type:'button'})}
 
 /* ---- durées et cibles */
@@ -94,7 +98,7 @@ function count(p){return p.blocks.reduce(function(n,b){return n+b.rounds*b.steps
 function list(){
  var out=P.map(function(p,i){var c=h('div',{class:'card prg'},h('div',{class:'row'},h('div',{class:'g'},h('h2',{text:p.name||_('Untitled','Sans nom')}),
   h('div',{class:'dim',text:count(p)+(count(p)==1?_(' set, ',' série, '):_(' sets, ',' séries, '))+p.blocks.map(function(b){return (b.rounds>1?b.rounds+' x ':'')+b.steps.map(function(s){return s.name||exName(s.ex)}).join(' + ')}).join(', ')}))),
-  h('div',{class:'row'},btn(_('Edit','Modifier'),function(){cur=i;render();scrollTo(0,0)},'g'),btn('⧉',function(){var c=JSON.parse(JSON.stringify(p));c.name+=_(' (copy)',' (copie)');P.splice(i+1,0,c);render()},'i',_('Duplicate','Dupliquer')),btn('✕',function(){P.splice(i,1);render();say(_('Program removed. It will be deleted when you save.','Programme retiré. Il sera effacé quand vous enregistrerez.'))},'i bad',_('Delete','Supprimer'))));c._p=p;c.firstChild.prepend(handle(c,'.prg',function(){P=[].map.call(document.querySelectorAll('.prg'),function(x){return x._p});render()},p.name));return c});
+  h('div',{class:'row'},btn(_('Edit','Modifier'),function(){cur=i;render();scrollTo(0,0)},'g'),btn('⧉',function(){var c=JSON.parse(JSON.stringify(p));c.name+=_(' (copy)',' (copie)');P.splice(i+1,0,c);render()},'i',_('Duplicate','Dupliquer')),btn('✕',function(){removal(_('Program deleted.','Programme supprimé.'),function(){P.splice(i,1);render()})},'i bad',_('Delete','Supprimer'))));c._p=p;c.firstChild.prepend(handle(c,'.prg',function(){P=[].map.call(document.querySelectorAll('.prg'),function(x){return x._p});render()},p.name));return c});
  out.push(btn(_('+ New program','+ Nouveau programme'),function(){if(P.length>=16)return say(_('16 programs at most','16 programmes au maximum'));P.push({name:_('New program','Nouveau programme'),blocks:[{rounds:3,rest:0,steps:[newStep(1)]}]});cur=P.length-1;render();scrollTo(0,0)},'p'));
  var ta=h('textarea',{'aria-label':_('Programs in JSON format','Programmes au format JSON'),placeholder:_('Paste exported programs here','Collez ici des programmes exportés')});
  out.push(h('details',{class:'card',style:'margin-top:16px'},h('summary',{text:_('Import or export programs','Importer ou exporter les programmes')}),h('p',null,ta),h('div',{class:'row'},
@@ -138,15 +142,15 @@ function sheet(p,b,s,isNew){
   box.replaceChildren(h('div',{class:'row'},figure(s.ex),h('div',{class:'g'},sel)),
    h('div',{class:'f'},h('label',{text:'Type'},mode),tf),
    h('div',{class:'f'},restField(_('Rest after','Repos après'),s),!course&&field(_('Added weight (kg)','Lest (kg)'),dec(s.weight),function(v){var n=+v.replace(',','.');if(isNaN(n)||n<0||n>127)return false;s.weight=Math.round(n*2)/2},{inputmode:'decimal'}),field(_('Display name','Nom affiché'),s.name,function(v){s.name=v.trim()},{placeholder:_('optional','facultatif'),maxlength:30})),
-   h('div',{class:'row',style:'margin-top:16px'},btn(_('Delete','Supprimer'),function(){b.steps.splice(b.steps.indexOf(s),1);close()},'bad'),btn(_('Duplicate','Dupliquer'),function(){b.steps.splice(b.steps.indexOf(s)+1,0,JSON.parse(JSON.stringify(s)));close()}),btn(_('Done','Terminé'),close,'p g')))}
+   h('div',{class:'row',style:'margin-top:16px'},btn(_('Delete','Supprimer'),function(){removal(_('Exercise deleted.','Exercice supprimé.'),function(){b.steps.splice(b.steps.indexOf(s),1);close()})},'bad'),btn(_('Duplicate','Dupliquer'),function(){b.steps.splice(b.steps.indexOf(s)+1,0,JSON.parse(JSON.stringify(s)));close()}),btn(_('Done','Terminé'),close,'p g')))}
  fill();document.body.append(bg)}
 function edit(){var p=P[cur];
- var name=h('input',{value:p.name,maxlength:30,'aria-label':_('Program name','Nom du programme'),onchange:function(){p.name=name.value.trim()||_('Untitled','Sans nom')}});
+ var name=h('input',{value:p.name,maxlength:30,'aria-label':_('Program name','Nom du programme'),oninput:function(){p.name=name.value.trim()||_('Untitled','Sans nom')}});
  var wrap=h('div',{class:'wrap'});
  p.blocks.forEach(function(b,i){var multi=b.steps.length>1;
   var r=h('input',{class:'mini',type:'number',min:1,max:99,value:b.rounds,'aria-label':_('Number of rounds','Nombre de tours'),onchange:function(){b.rounds=Math.max(1,Math.min(99,Math.round(+r.value)||1));render()}});
   var c=h('div',{class:'card blk'});c._b=b;
-  c.append(h('div',{class:'row'},handle(c,'.blk',function(){dropSteps(p)},_('block ','le bloc ')+(i+1)),r,h('span',{class:'g',text:multi?(b.rounds>1?_('rounds','tours'):_('round','tour')):(b.rounds>1?_('sets','séries'):_('set','série'))}),btn('⧉',function(){p.blocks.splice(i+1,0,JSON.parse(JSON.stringify(b)));render()},'i',_('Duplicate block','Dupliquer le bloc')),btn('✕',function(){p.blocks.splice(i,1);render()},'i bad',_('Delete block','Supprimer le bloc'))));
+  c.append(h('div',{class:'row'},handle(c,'.blk',function(){dropSteps(p)},_('block ','le bloc ')+(i+1)),r,h('span',{class:'g',text:multi?(b.rounds>1?_('rounds','tours'):_('round','tour')):(b.rounds>1?_('sets','séries'):_('set','série'))}),btn('⧉',function(){p.blocks.splice(i+1,0,JSON.parse(JSON.stringify(b)));render()},'i',_('Duplicate block','Dupliquer le bloc')),btn('✕',function(){removal(_('Block deleted.','Bloc supprimé.'),function(){p.blocks.splice(i,1);render()})},'i bad',_('Delete block','Supprimer le bloc'))));
   if(multi&&b.rounds>1)c.append(h('div',{class:'f'},restField(_('Rest between rounds','Repos entre les tours'),b)),h('div',{style:'height:8px'}));
   b.steps.forEach(function(s){c.append(row(p,b,s))});
   c.append(h('div',{class:'empty',text:b.steps.length?_('Drop here to add to the block','Déposez ici pour ajouter au bloc'):_('Empty block: drop an exercise here','Bloc vide : déposez un exercice ici')}));
@@ -198,6 +202,17 @@ function render(){
  $('nav').replaceChildren.apply($('nav'),[['prg',_('Programs','Programmes')],['set',_('Settings','Réglages')],['his',_('History','Historique')]].map(function(t){return btn(t[1],function(){tab=t[0];cur=-1;render();scrollTo(0,0)},tab==t[0]?'on':'')}));
  var m=$('main');m.replaceChildren.apply(m,tab=='prg'?list():tab=='set'?prefs():hist())}
 function size(p){return p.blocks.reduce(function(a,b){a.b++;a.s+=b.steps.length;b.steps.forEach(function(s){a.o+=8+2*s.targets.length+(s.name?31:0)});return a},{b:0,s:0,o:40})}
+/* ---- enregistrement automatique : chaque changement part aussitôt dans le téléphone, sans fermer la page */
+var pebble=window.Pebble,live=!!(pebble&&pebble.sendMessage),kept=snapshot(),sending=0;
+function snapshot(){return JSON.stringify({settings:S,programs:P})}
+function status(){var now=snapshot()===kept;$('auto').className=now?'':'bad';
+ $('auto').textContent=now?(status.used?_('Changes saved on the phone','Modifications enregistrées dans le téléphone'):''):live?_('Saving…','Enregistrement…'):_('Not saved yet: tap the button below before leaving','Pas encore enregistré : touchez le bouton avant de quitter')}
+function autosave(){var now=snapshot();if(live&&now!==kept&&Date.now()-sending>4000){sending=Date.now();
+  pebble.sendMessage('pkjs',{save:JSON.parse(now)}).then(function(r){sending=0;if(r&&r.ok){kept=now;status.used=true}status()},function(){sending=0})}
+ status()}
+setInterval(autosave,500);
+function leaving(){if(document.activeElement&&document.activeElement.onchange)document.activeElement.blur();sending=0;autosave()}
+document.addEventListener('visibilitychange',function(){if(document.hidden)leaving()});addEventListener('pagehide',leaving);
 $('save').onclick=function(){
  if(document.activeElement)document.activeElement.blur();
  for(var i=0;i<P.length;i++){var p=P[i];p.blocks=p.blocks.filter(function(b){return b.steps.length});p.blocks.forEach(function(b){b.steps.forEach(function(s){s.targets=s.targets.slice(0,b.rounds)})});

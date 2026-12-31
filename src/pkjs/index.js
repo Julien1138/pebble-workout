@@ -181,13 +181,36 @@ Pebble.addEventListener('showConfiguration', function() {
   Pebble.openURL('data:text/html;charset=utf-8,' + encodeURIComponent(html));
 });
 
+var syncTimer = null;
+function save(r) {
+  var ok = true;
+  if (r.programs) ok = put('programs', r.programs) && ok;
+  if (r.settings) ok = put('settings', r.settings) && ok;
+  return ok;
+}
+function sync() { clearTimeout(syncTimer); syncTimer = null; sendSettings(); sendPrograms(); }
+
+// Enregistrement automatique : la page envoie chaque changement pendant qu'elle est ouverte. Il est
+// gardé tout de suite dans le téléphone, puis envoyé à la montre après 3 s sans autre changement.
+Pebble.addEventListener('configmessage', function(e) {
+  var m = e.data, ok = false;
+  if (m && m.save) {
+    ok = save(m.save);
+    clearTimeout(syncTimer);
+    syncTimer = setTimeout(sync, 3000);
+  }
+  e.respond({ ok: ok });
+});
+
 Pebble.addEventListener('webviewclosed', function(e) {
   if (!e || !e.response || e.response === 'CANCELLED') return;
   var r;
-  try { r = JSON.parse(decodeURIComponent(e.response)); } catch (x) { console.log('réponse illisible'); return; }
-  if (r.programs) put('programs', r.programs);
-  if (r.settings) { put('settings', r.settings); sendSettings(); }
-  if (r.programs) sendPrograms();
+  // L'app Pebble décode déjà la réponse : la décoder encore échoue dès qu'un nom contient « % ».
+  try { r = JSON.parse(e.response); } catch (x) {
+    try { r = JSON.parse(decodeURIComponent(e.response)); } catch (y) { console.log('réponse illisible'); return; }
+  }
+  save(r);
+  sync();
   if (r.deleted && r.deleted.length) {
     r.deleted.forEach(function(id) { localStorage.removeItem('raw_' + id); gps.remove(id); });
     put('sessions', get('sessions', []).filter(function(s) { return r.deleted.indexOf(s.id) < 0; }));

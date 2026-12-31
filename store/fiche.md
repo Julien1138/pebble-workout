@@ -2,11 +2,11 @@
 
 - App Name : Workout builder
 - Category : Health & Fitness
-- Version : 0.4.0
+- Version : 0.4.1
 - Small Icon : `icone_80.png` ; Large Icon : `icone_144.png`
 - Screenshots (emery, Pebble Time 2) : `emery_1` à `emery_5`
 - Source Code URL : https://github.com/Julien1138/pebble-workout
-- Release Notes : The app and its settings are now in English by default. French is available in the settings. / L'app et ses réglages sont en anglais par défaut. Le français se choisit dans les réglages.
+- Release Notes : Programs and settings are now saved automatically while you edit. Fixed: a % sign in a name could lose your changes. / Programmes et réglages enregistrés automatiquement pendant la saisie. Corrigé : un signe % dans un nom pouvait faire perdre les changements.
 
 ## Description
 
