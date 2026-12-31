@@ -48,6 +48,7 @@ function settingsMessage(s, dark) {
   dark = dark || { mode: 1, from: 0, to: 0 };  // inconnu : mode nuit
   return { hr_max: clamp(s.hrMax, 100, 230), hr_alert: clamp(s.hrAlert, 0, 230), prep_s: clamp(s.prep, 0, 60),
            vibrate: !!s.vibrate, auto_start: !!s.autoStart, record: !!s.record, theme: Math.max(0, ['night', 'day', 'system'].indexOf(s.theme)), gps: !!s.gps,
+           figure: Math.max(0, ['man', 'woman', 'picto', 'mannequin', 'robot', 'bear'].indexOf(s.figure)),
            dark: dark.mode, dark_from: dark.from, dark_to: dark.to };
 }
 

@@ -4,7 +4,7 @@ function s(ex, mode, targets, rest, more) {
   return o;
 }
 module.exports = {
-  settings: { hrMax: 190, hrAlert: 0, prep: 5, vibrate: true, autoStart: true, record: true, gps: true, theme: 'night' },
+  settings: { hrMax: 190, hrAlert: 0, prep: 5, vibrate: true, autoStart: true, record: true, gps: true, theme: 'night', figure: 'man' },
   programs: [
     { name: 'Full body', blocks: [
       { rounds: 1, rest: 0, steps: [s(51, 'time', [45], 20), s(20, 'reps', [10], 20)] },

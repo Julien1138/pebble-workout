@@ -26,6 +26,7 @@ message Program {
 }
 enum Theme { NIGHT = 0; DAY = 1; SYSTEM = 2; }
 enum DarkMode { DARK_OFF = 0; DARK_ON = 1; DARK_SCHEDULED = 2; }
+enum Figure { MAN = 0; WOMAN = 1; PICTO = 2; MANNEQUIN = 3; ROBOT = 4; BEAR = 5; }
 message Settings {
   uint32 hr_max = 1;
   uint32 hr_alert = 2;          // 0 = pas d'alerte
@@ -39,6 +40,7 @@ message Settings {
   DarkMode dark = 9;
   uint32 dark_from = 10;        // minutes depuis minuit, si DARK_SCHEDULED
   uint32 dark_to = 11;
+  Figure figure = 12;           // personnage des animations
 }
 
 // ------------------------------------------------------------ journal de séance

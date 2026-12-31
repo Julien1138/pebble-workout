@@ -21,6 +21,7 @@ button:disabled{opacity:.35}
 .f{display:flex;gap:8px}.f label{flex:1;font-size:13px;color:var(--dim);min-width:0}
 .f input,.f select{width:100%;margin-top:3px;display:block}
 .sw select{flex:none}
+.figs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px}.figs label{position:relative;text-align:center;font-size:14px;background:#000;border:2px solid var(--line);border-radius:10px;padding:6px 4px 8px}.figs label:has(:checked){border-color:var(--acc)}.figs input{position:absolute;top:8px;left:8px;margin:0;width:18px;height:18px;accent-color:var(--acc)}.figs canvas{display:block;width:100%}
 .save{position:fixed;bottom:0;left:0;right:0;padding:12px 14px;background:var(--bg);border-top:1px solid var(--line)}
 .save button{width:100%;max-width:612px;display:block;margin:auto;padding:13px}
 .sw{display:flex;justify-content:space-between;align-items:center;padding:10px 0;gap:12px}
@@ -34,7 +35,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td{paddi
 .wrap{padding:14px;max-width:640px;margin:auto}
 .h{touch-action:none;cursor:grab;flex:none;width:34px;height:44px;padding:0;background:none;border:0;color:var(--dim);font-size:22px;line-height:1}
 .it{display:flex;align-items:center;gap:8px;border-top:1px solid var(--line);padding:6px 0;background:var(--card)}
-.it svg{width:46px;height:46px;flex:none}
+.it canvas{width:46px;height:46px;flex:none}
 .it .g{background:none;border:0;text-align:left;padding:4px 0;min-width:0}.it b{display:block}
 .blk{padding-bottom:6px}.blk .row{margin-bottom:8px}
 .mini{width:64px;text-align:center;padding:7px 4px}
@@ -42,7 +43,7 @@ table{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}td{paddi
 .empty{border-top:1px dashed var(--line);padding:14px 0;color:var(--dim);font-size:14px;text-align:center}
 .sheet{position:fixed;inset:0;background:#0009;z-index:6;display:flex;align-items:flex-end}
 .sheet>div{background:var(--card);border-radius:16px 16px 0 0;padding:16px;width:100%;max-width:640px;margin:auto auto 0;max-height:90vh;overflow:auto}
-.sheet svg{width:92px;height:92px;flex:none}
+.sheet canvas{width:92px;height:92px;flex:none}
 #msg{z-index:8;position:fixed;left:14px;right:14px;bottom:80px;background:#333a46;border-radius:8px;padding:12px;display:none;z-index:3}
 </style></head><body>
 <nav id="nav"></nav><main id="main"></main><div id="msg" role="status"></div>
@@ -74,17 +75,12 @@ function targets(s){return s.targets.map(WR[s.mode]||String).join(' / ')}
 
 /* ---- animations */
 var NS='http://www.w3.org/2000/svg',anims=[];
-function figure(id){var e=byId[id]||byId[0],v=document.createElementNS(NS,'svg');v.setAttribute('viewBox','-4 -4 108 108');v.setAttribute('aria-hidden','true');
- function p(c,w){var x=document.createElementNS(NS,'path');x.setAttribute('fill','none');x.setAttribute('stroke',c);x.setAttribute('stroke-width',w);x.setAttribute('stroke-linecap','round');x.setAttribute('stroke-linejoin','round');v.append(x);return x}
- p('#5b6472',3).setAttribute('d',e.props.map(function(l){return 'M'+l[0]+' '+l[1]+'L'+l[2]+' '+l[3]}).join(''));
- var far=p(e.front?'#fff':'#939cab',5),near=p('#fff',5),c=document.createElementNS(NS,'circle');c.setAttribute('r',7*e.scale);c.setAttribute('fill','#ffb52e');v.append(c);
- anims.push({v:v,e:e,far:far,near:near,c:c});return v}
+/*__FIGURES__*/
+var FIGS=[['man','Athlète homme'],['woman','Athlète femme'],['picto','Pictogramme'],['mannequin','Mannequin'],['robot','Robot'],['bear','Gros nounours']];
+function figure(id,style){var c=h('canvas',{width:216,height:216});c.setAttribute('aria-hidden','true');anims.push({c:c,e:byId[id]||byId[0],style:style});return c}
 var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-function drawAnims(now){anims=anims.filter(function(a){return a.v.isConnected});
- anims.forEach(function(a){var e=a.e,n=e.frames.length,u=e.period&&!still?now%e.period/e.period*n:0,i=Math.floor(u)%n,t=u-Math.floor(u),f=e.frames[i],g=e.frames[(i+1)%n];
-  var P=function(k){return (f[2*k]+(g[2*k]-f[2*k])*t).toFixed(1)+' '+(f[2*k+1]+(g[2*k+1]-f[2*k+1])*t).toFixed(1)};
-  var L=function(b){return 'M'+P(1)+'L'+P(b)+'L'+P(b+1)+'M'+P(2)+'L'+P(b+2)+'L'+P(b+3)+'L'+P(b+4)};
-  a.far.setAttribute('d',L(8));a.near.setAttribute('d',L(3)+'M'+P(1)+'L'+P(2));var hd=P(0).split(' ');a.c.setAttribute('cx',hd[0]);a.c.setAttribute('cy',hd[1])});
+function drawAnims(now){anims=anims.filter(function(a){return a.c.isConnected});
+ anims.forEach(function(a){var x=a.c.getContext('2d');x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,216,216);x.translate(8,8);drawFig(x,a.e,a.e.period&&!still?now%a.e.period/a.e.period:0,a.style||(FIG[S.figure]?S.figure:'man'),false,200)});
  requestAnimationFrame(drawAnims)}
 requestAnimationFrame(drawAnims);
 
@@ -160,6 +156,7 @@ function sw(l,k,d){return h('label',{class:'sw'},h('span',null,l,d&&h('div',{cla
 function num(l,k,a,z,d){return h('label',{class:'sw'},h('span',null,l,d&&h('div',{class:'dim',text:d})),h('input',{type:'number',min:a,max:z,value:S[k],onchange:function(){S[k]=this.value=Math.max(a,Math.min(z,+this.value||0))}}))}
 function prefs(){return [h('div',{class:'card'},h('h2',{text:'Cœur'}),num('FC maximale','hrMax',100,230,'Donne la couleur des zones. À défaut de test : 220 moins l’âge.'),num('Alerte au-dessus de','hrAlert',0,230,'0 pour la couper')),
  h('div',{class:'card'},h('h2',{text:'Affichage de la montre'}),h('label',{class:'sw'},h('span',null,'Mode',h('div',{class:'dim',text:'Système suit le mode sombre réglé pour la montre dans l’app Pebble, horaires compris.'+(ST.dark?'':' Ce réglage n’a pas encore pu être lu : en attendant, la montre reste en mode nuit.')})),(function(){var x=h('select',{onchange:function(){S.theme=x.value}},h('option',{value:'day',text:'Jour',selected:S.theme=='day'}),h('option',{value:'night',text:'Nuit',selected:S.theme=='night'}),h('option',{value:'system',text:'Système',selected:S.theme=='system'}));return x})())),
+ h('div',{class:'card'},h('h2',{text:'Personnage'}),h('div',{class:'dim',text:'Il montre les exercices sur la montre et dans cette page.'}),h('div',{class:'figs',role:'radiogroup','aria-label':'Personnage'},FIGS.map(function(f){return h('label',null,h('input',{type:'radio',name:'figure',value:f[0],checked:S.figure==f[0],onchange:function(){S.figure=f[0]}}),figure(20,f[0]),h('span',{text:f[1]}))}))),
  h('div',{class:'card'},h('h2',{text:'Séance'}),num('Temps pour se placer (s)','prep',0,60,'Compte à rebours avant un exercice quand aucun repos n’est prévu : au début de la séance, ou après un exercice passé.'),sw('Enchaîner à la fin du repos','autoStart','Sinon la montre attend un appui.'),sw('Vibrations','vibrate')),
  h('div',{class:'card'},h('h2',{text:'GPS et mouvements'}),sw('Trace GPS des courses','gps','Le téléphone doit rester avec vous. Sans lui, la distance vient des pas.'),sw('Enregistrer l’accéléromètre','record','25 mesures par seconde pendant les exercices, pour mettre au point le comptage automatique.'),h('p',{class:'dim',text:'Les séances et les mouvements restent sur ce téléphone.'}))]}
 

@@ -21,6 +21,10 @@ function seen(list) {
 assert.deepStrictEqual(seen([setting('darkMode', 'Schedule'), setting('darkModeSchedule', '19:00-07:30')]), ['190 0 5 11121', '750 1 0']);
 assert.deepStrictEqual(seen([setting('darkMode', 'Schedule'), setting('darkModeSchedule', '08:00-20:00')]), ['190 0 5 11121', '720 0 1']);
 assert.deepStrictEqual(seen([setting('darkMode', 'Off')]), ['190 0 5 11121', '']);
+['man', 'woman', 'picto', 'mannequin', 'robot', 'bear', 'inconnu'].forEach(function(f, i) {
+  fs.writeFileSync(tmp, Buffer.from(pb.encode('ToWatch', { settings: pack.settingsMessage(Object.assign({}, defs.settings, { figure: f })) })));
+  assert.strictEqual(cp.execFileSync(core, ['-settings', tmp]).toString().split('\n')[1], i % 6 ? 'figure ' + i : '1440 1 1');
+});
 assert.strictEqual(pack.readDark([setting('dndWeekdaySchedule', '00:00-06:00')]), null);
 
 // Séance synthétique, mouvements encodés par nanopb
