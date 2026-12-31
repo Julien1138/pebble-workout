@@ -2,11 +2,11 @@
 
 - App Name : Workout builder
 - Category : Health & Fitness
-- Version : 0.5.0
+- Version : 0.5.1
 - Small Icon : `icone_80.png` ; Large Icon : `icone_144.png`
 - Screenshots (emery, Pebble Time 2) : `emery_1` à `emery_5`
 - Source Code URL : https://github.com/Julien1138/pebble-workout
-- Release Notes : New exercises: boat pose, Russian twists, chair sit-ups. Better animations for burpees, jumping jacks and side plank. Programs and settings are now saved automatically while you edit. Fixed: a % sign in a name could lose your changes. / Nouveaux exercices : bateau, twist russe, sit-up en chaise. Animations corrigées : burpees, jumping jacks, gainage latéral. Enregistrement automatique pendant la saisie.
+- Release Notes : Fixed: the app icon is now visible in the watch's app list. / Corrigé : l'icône de l'app est maintenant visible dans la liste des apps de la montre.
 
 ## Description
 

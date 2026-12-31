@@ -9,7 +9,7 @@ Chaque exigence a un numéro stable et un statut :
 - **Reporté** : prévu, mais pas dans la première version.
 - **Abandonné** : écarté par Julien.
 
-La colonne « Réalisé » dit ce que la version 0.5.0 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
+La colonne « Réalisé » dit ce que la version 0.5.1 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
 
 ## 1. Programmes
 
@@ -143,3 +143,4 @@ Ils sont définis dans `proto/workout.proto`. La montre envoie `ToPhone` (blocs 
 | 31 décembre 2026, version 0.4.0 | Anglais par défaut sur la montre, dans les réglages et sur la fiche du store. Français au choix. Mise en ligne sur le store le même jour. |
 | 31 décembre 2026, version 0.4.1 | Enregistrement automatique, après la perte de deux programmes. Un « % » dans un nom ne fait plus échouer l'enregistrement. |
 | 31 décembre 2026, version 0.5.0 | Trois exercices ajoutés, et animations des burpees, des jumping jacks et du gainage latéral refaites, toutes validées par Julien. Mise en ligne sur le store le même jour. |
+| 1er janvier 2027, version 0.5.1 | Icône noire dans la liste des apps de la montre : la blanche se confondait avec le fond. |
