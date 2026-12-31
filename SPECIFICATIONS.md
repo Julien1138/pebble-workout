@@ -136,4 +136,4 @@ Ils sont définis dans `proto/workout.proto`. La montre envoie `ToPhone` (blocs 
 | 31 décembre 2026, version 0.3.0 | Six personnages au choix remplacent la figure en bâtons, trop proche de Grease the Groove. |
 | 31 décembre 2026, publication | Version 0.3.0 mise en ligne sur le store Pebble, visible par tous. |
 | 31 décembre 2026, version 0.3.1 | L'app s'appelle désormais « Workout builder », car d'autres apps du store portent un nom proche de « Workout ». |
-| 31 décembre 2026, version 0.4.0 | Anglais par défaut sur la montre, dans les réglages et sur la fiche du store. Français au choix. |
+| 31 décembre 2026, version 0.4.0 | Anglais par défaut sur la montre, dans les réglages et sur la fiche du store. Français au choix. Mise en ligne sur le store le même jour. |
