@@ -21,7 +21,14 @@ function settings() {
   for (var k in defaults.settings) out[k] = s[k] === undefined ? defaults.settings[k] : s[k];
   return out;
 }
-function programs() { return get('programs', defaults.programs); }
+function programs() {
+  var fr = settings().lang === 'fr' ? 1 : 0;
+  function rename(o) { defaults.names.forEach(function(n) { if (o.name === n[1 - fr]) o.name = n[fr]; }); }
+  return JSON.parse(JSON.stringify(get('programs', defaults.programs))).map(function(p) {
+    rename(p); p.blocks.forEach(function(b) { b.steps.forEach(rename); });
+    return p;
+  });
+}
 
 // ------------------------------------------------------------- envois vers la montre, un par un
 var queue = [], busy = false;
@@ -98,7 +105,7 @@ function finish(id, ranks) {
   // La courbe cardiaque complète reste dans les données brutes ; le résumé en garde 120 points.
   var step = Math.ceil(S.hr.length / 120);
   if (step > 1) S.hr = S.hr.filter(function(x, i) { return i % step === 0; });
-  if (missing) S.error = missing + ' bloc(s) perdu(s)';
+  if (missing) S.error = missing + ' block(s) lost|' + missing + ' bloc(s) perdu(s)';
   try { localStorage.setItem('raw_' + id, raw); }
   catch (e) { prune(RAW_BUDGET / 4); try { localStorage.setItem('raw_' + id, raw); } catch (e2) { S.rawLost = true; } }
   var list = get('sessions', []).filter(function(x) { return x.id !== id; });
@@ -166,7 +173,7 @@ Pebble.addEventListener('showConfiguration', function() {
     var t = s.sets.some(function(x) { return x.run; }) ? gps.points(s.id) : [];
     if (t.length && t.length * 45 <= left) { tracks[s.id] = t; left -= t.length * 45; }
   });
-  var state = { settings: settings(), programs: programs(), sessions: list, raws: raws, tracks: tracks, dark: !!get('dark', null) };
+  var state = { settings: settings(), programs: programs(), sessions: list, raws: raws, tracks: tracks, dark: !!get('dark', null), names: defaults.names };
   var emulator = !Pebble || Pebble.platform === 'pypkjs';
   var html = page
     .replace('"__STATE__"', function() { return JSON.stringify(state).replace(/</g, '\\u003c'); })
@@ -178,8 +185,9 @@ Pebble.addEventListener('webviewclosed', function(e) {
   if (!e || !e.response || e.response === 'CANCELLED') return;
   var r;
   try { r = JSON.parse(decodeURIComponent(e.response)); } catch (x) { console.log('réponse illisible'); return; }
+  if (r.programs) put('programs', r.programs);
   if (r.settings) { put('settings', r.settings); sendSettings(); }
-  if (r.programs) { put('programs', r.programs); sendPrograms(); }
+  if (r.programs) sendPrograms();
   if (r.deleted && r.deleted.length) {
     r.deleted.forEach(function(id) { localStorage.removeItem('raw_' + id); gps.remove(id); });
     put('sessions', get('sessions', []).filter(function(s) { return r.deleted.indexOf(s.id) < 0; }));

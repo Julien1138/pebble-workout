@@ -425,7 +425,7 @@ static void fmt_time(char *b, size_t n, uint32_t s) {
 
 static void fmt_dist(char *b, size_t n, uint32_t m) {
   if (m < 1000) snprintf(b, n, "%d m", (int)m);
-  else snprintf(b, n, "%d,%02d km", (int)(m / 1000), (int)(m % 1000 / 10));
+  else snprintf(b, n, TR("%d.%02d km", "%d,%02d km"), (int)(m / 1000), (int)(m % 1000 / 10));
 }
 
 static void fmt_target(char *b, size_t n, const Step *s, uint16_t t) {
@@ -433,11 +433,14 @@ static void fmt_target(char *b, size_t n, const Step *s, uint16_t t) {
     case MODE_REPS: if (t) snprintf(b, n, "x%d", t); else strncpy(b, "max", n); break;
     case MODE_TIME: fmt_time(b, n, t); break;
     case MODE_DIST: fmt_dist(b, n, t); break;
-    default: strncpy(b, "libre", n); break;
+    default: strncpy(b, TR("open", "libre"), n); break;
   }
 }
 
-static const char *step_name(const Step *s) { return s->name[0] ? s->name : exercise_get(s->exercise)->name; }
+static const char *step_name(const Step *s) {
+  const Exercise *e = exercise_get(s->exercise);
+  return s->name[0] ? s->name : TR(e->name, e->name_fr);
+}
 
 static GColor zone_color(void) {
   int pct = s_hr * 100 / (g_settings.hr_max ? g_settings.hr_max : 190);
@@ -523,8 +526,8 @@ static void draw_position(GContext *ctx, Cursor cur, int y, int x, int w) {
   char b[40];
   const Block *bl = &s_prg.blocks[cur.block];
   const Step *s = program_step(&s_prg, cur);
-  int n = snprintf(b, sizeof b, "%s %d/%d", bl->n_steps > 1 ? "Tour" : "Série", cur.round + 1, bl->rounds);
-  if (s->weight) snprintf(b + n, sizeof b - n, "  +%d%s kg", s->weight / 2, s->weight & 1 ? ",5" : "");
+  int n = snprintf(b, sizeof b, "%s %d/%d", bl->n_steps > 1 ? TR("Round", "Tour") : TR("Set", "Série"), cur.round + 1, bl->rounds);
+  if (s->weight) snprintf(b + n, sizeof b - n, "  +%d%s kg", s->weight / 2, s->weight & 1 ? TR(".5", ",5") : "");
   text(ctx, b, F_SUB, y, 22, x, w, GTextAlignmentCenter, T.dim);
 }
 
@@ -569,7 +572,7 @@ static void draw_work(GContext *ctx, int w, int h) {
   text(ctx, b, F_CLOCK, run ? C_CLOCK : W_CLOCK, 48, 0, w, GTextAlignmentCenter, T.fg);
   if (run) {
     char l[40];  // d'où vient la distance : GPS du téléphone, sinon podomètre
-    snprintf(l, sizeof l, "%s - %s%s", s_gps ? "GPS" : "Pas", target ? "but " : "libre", target ? tg : "");
+    snprintf(l, sizeof l, "%s - %s%s", s_gps ? "GPS" : TR("Steps", "Pas"), target ? TR("goal ", "but ") : TR("open", "libre"), target ? tg : "");
     text(ctx, l, F_SUB, C_FOOT, NOTE_H, 0, w, GTextAlignmentCenter, T.dim);
     if (target) {
       uint32_t done = s->mode == MODE_DIST ? s_set_dist : e / 1000;
@@ -585,7 +588,7 @@ static void draw_work(GContext *ctx, int w, int h) {
       graphics_fill_rect(ctx, GRect(bx, by, bw * done / target, 6), 2, GCornersAll);
     }
   } else if (can_undo()) {
-    text(ctx, "Annuler : haut", F_SUB, W_FOOT, NOTE_H, 0, w, GTextAlignmentCenter, T.dim);
+    text(ctx, TR("Undo: up", "Annuler : haut"), F_SUB, W_FOOT, NOTE_H, 0, w, GTextAlignmentCenter, T.dim);
   }
 }
 
@@ -593,7 +596,7 @@ static void draw_work(GContext *ctx, int w, int h) {
 static void draw_rest_clock(GContext *ctx, int w) {
   char b[16];
   if (s_rest_ms == NO_COUNTDOWN) {
-    if (!s_final) text(ctx, "Prêt ?", F_READY, R_CLOCK + 4, 36, 0, w, GTextAlignmentCenter, T.ok);
+    if (!s_final) text(ctx, TR("Ready?", "Prêt ?"), F_READY, R_CLOCK + 4, 36, 0, w, GTextAlignmentCenter, T.ok);
     return;
   }
   uint32_t e = phase_ms(), left = e < s_rest_ms ? (s_rest_ms - e + 999) / 1000 : 0;
@@ -611,13 +614,13 @@ static void draw_entry(GContext *ctx, int w, int h) {  // 1er écran de repos : 
   char b[32];
   const Step *s = program_step(&s_prg, s_prev);
   uint16_t target = program_target(&s_prg, s_prev);
-  if (s_final) text(ctx, "Dernière série", F_LISTB, R_CLOCK + PBL_IF_ROUND_ELSE(14, 8), 30, 0, w, GTextAlignmentCenter, T.ok);
+  if (s_final) text(ctx, TR("Last set", "Dernière série"), F_LISTB, R_CLOCK + PBL_IF_ROUND_ELSE(14, 8), 30, 0, w, GTextAlignmentCenter, T.ok);
   draw_rest_clock(ctx, w);
   draw_name(ctx, s, R_NAME, w);
   snprintf(b, sizeof b, "%d", s_done);
   text(ctx, b, F_ENTRY, R_NUM, 66, 0, w, GTextAlignmentCenter, T.accent);
-  if (target) snprintf(b, sizeof b, "faites sur %d", target);
-  else strcpy(b, "répétitions faites");
+  if (target) snprintf(b, sizeof b, TR("out of %d", "faites sur %d"), target);
+  else strcpy(b, TR("reps done", "répétitions faites"));
   text(ctx, b, F_LIST, R_NOTE, 28, 0, w, GTextAlignmentCenter, T.dim);
   draw_foot(ctx, s_prev, w);
 }
@@ -627,7 +630,7 @@ static void draw_next(GContext *ctx, int w, int h) {  // 2e écran : exercice su
   draw_rest_clock(ctx, w);
   const Step *s = program_step(&s_prg, s_cur);
   fmt_target(tg, sizeof tg, s, program_target(&s_prg, s_cur));
-  text(ctx, "À venir", F_SUB, N_LABEL, 22, 0, w, GTextAlignmentCenter, T.dim);
+  text(ctx, TR("Up next", "À venir"), F_SUB, N_LABEL, 22, 0, w, GTextAlignmentCenter, T.dim);
   draw_name(ctx, s, N_NAME, w);
   figure_draw(ctx, GRect(X0, N_FIG, N_FIG_S, N_FIG_S), exercise_get(s->exercise), phase_ms());
   int cx = X0 + N_FIG_S;
@@ -643,28 +646,28 @@ static void line(GContext *ctx, int y, int w, const char *label, const char *val
 
 static void draw_summary(GContext *ctx, int w, int h) {
   char b[40];
-  text(ctx, "Séance terminée", F_LISTB, S_TITLE, 30, 0, w, GTextAlignmentCenter, T.accent);
+  text(ctx, TR("Workout done", "Séance terminée"), F_LISTB, S_TITLE, 30, 0, w, GTextAlignmentCenter, T.accent);
   int y = S_Y;
-  fmt_time(b, sizeof b, s_tot_ms / 1000); line(ctx, y, w, "Durée", b); y += S_DY;
-  snprintf(b, sizeof b, "%d", s_tot_sets); line(ctx, y, w, "Séries", b); y += S_DY;
-  if (s_tot_reps) { snprintf(b, sizeof b, "%d", (int)s_tot_reps); line(ctx, y, w, "Répétitions", b); y += S_DY; }
+  fmt_time(b, sizeof b, s_tot_ms / 1000); line(ctx, y, w, TR("Time", "Durée"), b); y += S_DY;
+  snprintf(b, sizeof b, "%d", s_tot_sets); line(ctx, y, w, TR("Sets", "Séries"), b); y += S_DY;
+  if (s_tot_reps) { snprintf(b, sizeof b, "%d", (int)s_tot_reps); line(ctx, y, w, TR("Reps", "Répétitions"), b); y += S_DY; }
   if (s_tot_dist) { fmt_dist(b, sizeof b, s_tot_dist); line(ctx, y, w, "Distance", b); y += S_DY; }
   if (HAS_HR && s_hr_n) {
     snprintf(b, sizeof b, "%d / %d", (int)(s_hr_sum / s_hr_n), s_hr_max);
-    line(ctx, y, w, "Cœur", b);
+    line(ctx, y, w, TR("Heart rate", "Cœur"), b);
   }
-  if (log_pending()) snprintf(b, sizeof b, "Envoi... %d", log_pending());
-  else strcpy(b, "Reçu au téléphone");
+  if (log_pending()) snprintf(b, sizeof b, TR("Sending... %d", "Envoi... %d"), log_pending());
+  else strcpy(b, TR("Saved on phone", "Reçu au téléphone"));
   text(ctx, b, F_SUB, PBL_IF_ROUND_ELSE(h - 48, h - NOTE_H - 4), NOTE_H, 0, w, GTextAlignmentCenter, log_pending() ? T.dim : T.ok);
 }
 
 static void draw_pause(GContext *ctx, int w, int h) {
   int up = PBL_IF_ROUND_ELSE(h / 2 - h * 11 / 40, h / 6), down = h - up;
   int edge = PBL_IF_ROUND_ELSE(24, 0), half = PBL_IF_BW_ELSE(13, 17);
-  text(ctx, "Passer", F_LISTB, up - half, 30, 0, w - 8 - edge, GTextAlignmentRight, T.fg);
-  text(ctx, "Reprendre", F_HR, h / 2 - half - PBL_IF_BW_ELSE(0, 3), 34, 0, w - 8, GTextAlignmentRight, T.ok);
-  text(ctx, "Terminer", F_LISTB, down - half, 30, 0, w - 8 - edge, GTextAlignmentRight, T.bad);
-  text(ctx, "En pause", F_SUB, h / 2 - PBL_IF_ROUND_ELSE(11, PBL_IF_BW_ELSE(34, 56)), 22, PBL_IF_ROUND_ELSE(14, 6), w / 2, GTextAlignmentLeft, T.dim);
+  text(ctx, TR("Skip", "Passer"), F_LISTB, up - half, 30, 0, w - 8 - edge, GTextAlignmentRight, T.fg);
+  text(ctx, TR("Resume", "Reprendre"), F_HR, h / 2 - half - PBL_IF_BW_ELSE(0, 3), 34, 0, w - 8, GTextAlignmentRight, T.ok);
+  text(ctx, TR("Finish", "Terminer"), F_LISTB, down - half, 30, 0, w - 8 - edge, GTextAlignmentRight, T.bad);
+  text(ctx, TR("Paused", "En pause"), F_SUB, h / 2 - PBL_IF_ROUND_ELSE(11, PBL_IF_BW_ELSE(34, 56)), 22, PBL_IF_ROUND_ELSE(14, 6), w / 2, GTextAlignmentLeft, T.dim);
   draw_hr(ctx, PBL_IF_BW_ELSE(6, 8), h - PBL_IF_BW_ELSE(60, 78));
 }
 

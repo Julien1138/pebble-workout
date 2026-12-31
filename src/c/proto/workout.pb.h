@@ -17,6 +17,11 @@ typedef enum _workout_Mode {
     workout_Mode_OPEN = 3
 } workout_Mode;
 
+typedef enum _workout_Language {
+    workout_Language_EN = 0,
+    workout_Language_FR = 1
+} workout_Language;
+
 typedef enum _workout_Theme {
     workout_Theme_NIGHT = 0,
     workout_Theme_DAY = 1,
@@ -79,6 +84,7 @@ typedef struct _workout_Settings {
     uint32_t dark_from; /* minutes depuis minuit, si DARK_SCHEDULED */
     uint32_t dark_to;
     workout_Figure figure; /* personnage des animations */
+    workout_Language language;
 } workout_Settings;
 
 typedef struct _workout_Start {
@@ -224,6 +230,10 @@ extern "C" {
 #define _workout_Mode_MAX workout_Mode_OPEN
 #define _workout_Mode_ARRAYSIZE ((workout_Mode)(workout_Mode_OPEN+1))
 
+#define _workout_Language_MIN workout_Language_EN
+#define _workout_Language_MAX workout_Language_FR
+#define _workout_Language_ARRAYSIZE ((workout_Language)(workout_Language_FR+1))
+
 #define _workout_Theme_MIN workout_Theme_NIGHT
 #define _workout_Theme_MAX workout_Theme_SYSTEM
 #define _workout_Theme_ARRAYSIZE ((workout_Theme)(workout_Theme_SYSTEM+1))
@@ -247,6 +257,7 @@ extern "C" {
 #define workout_Settings_theme_ENUMTYPE workout_Theme
 #define workout_Settings_dark_ENUMTYPE workout_DarkMode
 #define workout_Settings_figure_ENUMTYPE workout_Figure
+#define workout_Settings_language_ENUMTYPE workout_Language
 
 
 #define workout_SetStart_mode_ENUMTYPE workout_Mode
@@ -273,7 +284,7 @@ extern "C" {
 #define workout_Step_init_default                {0, _workout_Mode_MIN, 0, 0, {{NULL}, NULL}, ""}
 #define workout_Block_init_default               {0, 0, {{NULL}, NULL}}
 #define workout_Program_init_default             {"", {{NULL}, NULL}}
-#define workout_Settings_init_default            {0, 0, 0, 0, 0, 0, _workout_Theme_MIN, 0, _workout_DarkMode_MIN, 0, 0, _workout_Figure_MIN}
+#define workout_Settings_init_default            {0, 0, 0, 0, 0, 0, _workout_Theme_MIN, 0, _workout_DarkMode_MIN, 0, 0, _workout_Figure_MIN, _workout_Language_MIN}
 #define workout_Start_init_default               {0, ""}
 #define workout_SetStart_init_default            {0, 0, _workout_Mode_MIN, 0, 0, 0, 0, 0, 0, "", 0}
 #define workout_AccelBatch_init_default          {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
@@ -294,7 +305,7 @@ extern "C" {
 #define workout_Step_init_zero                   {0, _workout_Mode_MIN, 0, 0, {{NULL}, NULL}, ""}
 #define workout_Block_init_zero                  {0, 0, {{NULL}, NULL}}
 #define workout_Program_init_zero                {"", {{NULL}, NULL}}
-#define workout_Settings_init_zero               {0, 0, 0, 0, 0, 0, _workout_Theme_MIN, 0, _workout_DarkMode_MIN, 0, 0, _workout_Figure_MIN}
+#define workout_Settings_init_zero               {0, 0, 0, 0, 0, 0, _workout_Theme_MIN, 0, _workout_DarkMode_MIN, 0, 0, _workout_Figure_MIN, _workout_Language_MIN}
 #define workout_Start_init_zero                  {0, ""}
 #define workout_SetStart_init_zero               {0, 0, _workout_Mode_MIN, 0, 0, 0, 0, 0, 0, "", 0}
 #define workout_AccelBatch_init_zero             {0, 0, 0, {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0}}
@@ -337,6 +348,7 @@ extern "C" {
 #define workout_Settings_dark_from_tag           10
 #define workout_Settings_dark_to_tag             11
 #define workout_Settings_figure_tag              12
+#define workout_Settings_language_tag            13
 #define workout_Start_unix_time_tag              1
 #define workout_Start_name_tag                   2
 #define workout_SetStart_t_tag                   1
@@ -444,7 +456,8 @@ X(a, STATIC,   SINGULAR, BOOL,     gps,               8) \
 X(a, STATIC,   SINGULAR, UENUM,    dark,              9) \
 X(a, STATIC,   SINGULAR, UINT32,   dark_from,        10) \
 X(a, STATIC,   SINGULAR, UINT32,   dark_to,          11) \
-X(a, STATIC,   SINGULAR, UENUM,    figure,           12)
+X(a, STATIC,   SINGULAR, UENUM,    figure,           12) \
+X(a, STATIC,   SINGULAR, UENUM,    language,         13)
 #define workout_Settings_CALLBACK NULL
 #define workout_Settings_DEFAULT NULL
 
@@ -665,9 +678,9 @@ extern const pb_msgdesc_t workout_ToWatch_msg;
 #define workout_RunPoint_size                    18
 #define workout_SetResult_size                   46
 #define workout_SetStart_size                    89
-#define workout_Settings_size                    44
+#define workout_Settings_size                    46
 #define workout_Start_size                       38
-#define workout_ToWatch_size                     1090
+#define workout_ToWatch_size                     1092
 
 #ifdef __cplusplus
 } /* extern "C" */

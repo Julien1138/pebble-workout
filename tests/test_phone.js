@@ -7,7 +7,7 @@ defs.programs.forEach(function(p) {
   var out = cp.execFileSync(core, [tmp]).toString().trim().split('\n');
   var sets = p.blocks.reduce(function(n, b) { return n + b.rounds * b.steps.length; }, 0);
   assert.strictEqual(out[0], p.name + '|' + sets); assert.strictEqual(out.length, sets + 1);
-  if (p.name === 'Tractions + dips') console.log(out.join('\n'));
+  if (p.name === 'Pull-ups + dips') console.log(out.join('\n'));
 });
 assert.throws(function() { pack.packProgram({ name: 'x', blocks: [] }); });
 assert.strictEqual(pack.name31('éééééééééééééééééééé').length, 15);
@@ -43,7 +43,7 @@ assert.ok(!S.error, S.error); assert.strictEqual(S.start, T0); assert.strictEqua
 assert.strictEqual(S.sets[0].actual, 11); assert.strictEqual(S.sets[0].weight, 12.5); assert.strictEqual(S.sets[0].hrMax, 140); assert.ok(S.complete);
 assert.deepStrictEqual(S.gaps, [[10, 25]]); assert.strictEqual(S.sets[0].acc[24][0], 6000);
 assert.deepStrictEqual(S.sets[0].acc.map(function(a) { return a.slice(1); }), acc);
-assert.strictEqual(pack.parseLog(log.slice(0, log.length - 3)).error, 'journal tronqué');
+assert.strictEqual(pack.parseLog(log.slice(0, log.length - 3)).error, 'log cut short|journal tronqué');
 assert.deepStrictEqual(pack.parseLog([].concat(ev({ start: { unix_time: T0, name: 'x' } }), ev({ end: { t: 60 } }))).gaps, [[0, 60]]);
 
 // index.js avec un faux téléphone
@@ -95,4 +95,14 @@ assert.ok(track.length > 100 && track.every(function(p) { return p[0] === 1 && M
 if (process.argv[3]) fs.writeFileSync(process.argv[3], html);
 H.webviewclosed({ response: encodeURIComponent(JSON.stringify({ settings: { hrMax: 180 }, programs: defs.programs.slice(0, 1), deleted: [T0] })) });
 assert.strictEqual(JSON.parse(L.sessions).length, 0); assert.ok(!Object.keys(L).some(function(k) { return /^(raw|trk)/.test(k); }));
+// Langue : anglais par défaut ; les programmes d'exemple suivent, ceux renommés par l'utilisateur non
+function sentNames() { return sent.filter(function(m) { return m.program; }).map(function(m) { return pb.decode('Program', m.program.program).name; }); }
+function language() { return sent.filter(function(m) { return m.settings; }).pop().settings.language; }
+var old = JSON.parse(JSON.stringify(defs.programs)); old[1].name = 'Tractions + dips'; old[3].name = 'Mon footing'; old[2].blocks[0].steps[0].name = 'Échauffement';
+L.programs = JSON.stringify(old); L.settings = JSON.stringify({ hrMax: 180 });
+sent.length = 0; H.ready(); assert.strictEqual(language(), 0);
+assert.deepStrictEqual(sentNames(), ['Full body', 'Pull-ups + dips', '400 m intervals', 'Mon footing', 'Run + calisthenics']);
+L.settings = JSON.stringify({ lang: 'fr' });
+sent.length = 0; H.ready(); assert.strictEqual(language(), 1);
+assert.deepStrictEqual(sentNames(), ['Full body', 'Tractions + dips', 'Fractionné 400 m', 'Mon footing', 'Course + calisthénie']);
 console.log('OK');

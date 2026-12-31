@@ -2,28 +2,29 @@
 
 - App Name : Workout builder
 - Category : Health & Fitness
-- Version : 0.3.1
+- Version : 0.4.0
 - Small Icon : `icone_80.png` ; Large Icon : `icone_144.png`
 - Screenshots (emery, Pebble Time 2) : `emery_1` à `emery_5`
 - Source Code URL : https://github.com/Julien1138/pebble-workout
-- Release Notes : L'app s'appelle maintenant Workout builder. / The app is now called Workout builder.
+- Release Notes : The app and its settings are now in English by default. French is available in the settings. / L'app et ses réglages sont en anglais par défaut. Le français se choisit dans les réglages.
 
 ## Description
 
 ```
-Vos séances de calisthénie et de course, à composer vous-même dans l'app Pebble, sans compte.
+Build your own calisthenics and running workouts in the Pebble app. No account needed.
 
-- 36 mouvements animés, avec six personnages au choix : athlète homme ou femme, pictogramme, mannequin, robot, nounours
-- Séries, circuits, fractionné, ou un mélange de musculation et de course
-- Chronos d'effort et de repos, avec vibrations
-- Fréquence cardiaque et zones
-- Course à durée ou distance définie, ou libre, avec trace GPS si le téléphone est là
-- Mode jour, nuit ou système
-- Les séances restent sur votre téléphone
+- 35 animated exercises, with six characters to choose from: male or female athlete, pictogram, mannequin, robot, teddy bear
+- Sets, circuits, intervals, or a mix of strength and running
+- Work and rest timers, with vibration
+- Heart rate and zones
+- Runs with a fixed time or distance, or open, with a GPS track when your phone is with you
+- Day, night or system mode
+- English or French
+- Your workouts stay on your phone
 
-Pour Pebble Time 2. Première version : vos retours sont les bienvenus.
+For Pebble Time 2. This is an early version: feedback is welcome.
 
-English: build your own calisthenics and running workouts. The app is in French only for now.
+Français : composez vos séances de calisthénie et de course. L'app est aussi en français, à choisir dans les réglages.
 
 Animation technique based on Grease the Groove (MIT licence, see the source code).
 ```

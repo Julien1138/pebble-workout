@@ -17,6 +17,7 @@ typedef workout_Settings Settings;
 extern Settings g_settings;
 
 void settings_load(void);
+#define TR(en, fr) (g_settings.language == workout_Language_FR ? (fr) : (en))  // texte dans la langue choisie
 bool settings_is_day(void);  // thème à afficher maintenant
 void settings_save(const Settings *s);
 

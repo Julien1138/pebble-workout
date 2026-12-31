@@ -48,6 +48,7 @@ function settingsMessage(s, dark) {
   dark = dark || { mode: 1, from: 0, to: 0 };  // inconnu : mode nuit
   return { hr_max: clamp(s.hrMax, 100, 230), hr_alert: clamp(s.hrAlert, 0, 230), prep_s: clamp(s.prep, 0, 60),
            vibrate: !!s.vibrate, auto_start: !!s.autoStart, record: !!s.record, theme: Math.max(0, ['night', 'day', 'system'].indexOf(s.theme)), gps: !!s.gps,
+           language: s.lang === 'fr' ? 1 : 0,
            figure: Math.max(0, ['man', 'woman', 'picto', 'mannequin', 'robot', 'bear'].indexOf(s.figure)),
            dark: dark.mode, dark_from: dark.from, dark_to: dark.to };
 }
@@ -93,7 +94,7 @@ function parseLog(bytes, withAcc) {
   while (i < bytes.length) {
     var j = i + 1, len = 0, m = 1, c;
     do { c = bytes[j++]; len += (c & 127) * m; m *= 128; } while (c & 128);
-    if (bytes[i] !== 10 || !(j + len <= bytes.length)) { S.error = 'journal tronqué'; break; }
+    if (bytes[i] !== 10 || !(j + len <= bytes.length)) { S.error = 'log cut short|journal tronqué'; break; }
     try { event(pb.decode('Event', bytes, j, j + len)); } catch (x) { S.error = x.message; break; }
     i = j + len;
   }

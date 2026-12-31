@@ -3,6 +3,7 @@
 Application Pebble Time 2 (`emery`) : programmes de calisthénie, de course à pied, ou les deux.
 
 - **Programmes** : des blocs répétés (séries, circuits, fractionné), objectif par tour en répétitions, durée ou distance, repos, lest. Tout se règle dans la page de l'app Pebble du téléphone, sans serveur.
+- **Langue** : anglais par défaut, français au choix dans les réglages.
 - **Séance** : personnage animé au choix (six styles), chrono d'effort et de repos, fréquence cardiaque avec zones et alerte.
 - **Mouvements** : l'accéléromètre est enregistré à 25 Hz pendant les exercices (pas pendant la course), avec le nombre de répétitions confirmé, pour mettre au point le comptage automatique. Les capteurs ne sont enregistrés que si le téléphone est là ; les résultats des séries sont gardés sur la montre jusqu'à sa confirmation.
 - **Course** : le GPS du téléphone donne la distance et la trace (export GPX). Sans lui, la distance vient du podomètre, c'est alors une estimation.

@@ -85,57 +85,58 @@ top = plank((13, 88), 20, (74, 95))
 row = lambda a: plank((10, 92), a, (66, 45), toe=(0, -7), head=a)
 BAR = (14, 13, 86, 13)
 
-# (id, nom, groupe, mode par défaut, période ms, description)
+# (id, nom anglais, nom français, groupe, mode par défaut, période ms, description)
+GROUPS = {'Poussée': 'Push', 'Tirage': 'Pull', 'Jambes': 'Legs', 'Gainage': 'Core holds', 'Abdos': 'Abs', 'Cardio': 'Cardio', 'Course': 'Running', 'Autre': 'Other'}
 R, T, D = 'reps', 'time', 'dist'
 EX = [
- (1, "Pompes", "Poussée", R, 1800, dict(keys=[top, plank((13, 88), 2, (74, 95))])),
- (2, "Pompes diamant", "Poussée", R, 1900, dict(keys=[plank((13, 88), 21, (68, 95)), plank((13, 88), 2, (68, 95))])),
- (3, "Pompes déclinées", "Poussée", R, 1900, dict(keys=[plank((12, 72), 4, (76, 95)), plank((12, 72), -13, (74, 95))], props=[(2, 79, 20, 79), (4, 79, 4, 96), (18, 79, 18, 96)])),
- (4, "Pompes piquées", "Poussée", R, 2000, dict(keys=[K((46, 55), -42, hands=(80, 94), feet=(29, 90), toe=(3, 4)), K((50, 58), -52, hands=(80, 94), feet=(29, 90), toe=(3, 4))])),
- (5, "Dips", "Poussée", R, 2000, dict(keys=[K((47, 50), 86, hands=(50, 51), feet=(35, 80), toe=(-4, 5)), K((43, 66), 68, hands=(50, 51), feet=(31, 93), toe=(-6, 2))], props=[(30, 52, 70, 52), (66, 52, 66, 96)])),
- (6, "Pompes en équilibre", "Poussée", R, 2200, dict(keys=[K((50, 41), -90, hands=(52, 94), feet=(52, 2), toe=(3, -4)), K((50, 52), -90, hands=(57, 94), feet=(54, 13), toe=(3, -4))], props=[(62, 0, 62, 96)])),
- (10, "Tractions", "Tirage", R, 2200, dict(front=True, keys=[K((50, 63), 90, hands=(34, 13), feet=(46, 104), eb=1, kb=-1, toe=(-2, 4)), K((50, 45), 90, hands=(34, 13), feet=(46, 86), eb=1, kb=-1, toe=(-2, 4))], props=[BAR], nofloor=1)),
- (11, "Tractions supination", "Tirage", R, 2200, dict(keys=[K((49, 65), 88, hands=(56, 12), feet=(36, 95), toe=(-6, 3)), K((45, 47), 82, hands=(56, 12), feet=(32, 77), toe=(-6, 3))], props=[(48, 11, 66, 11)], nofloor=1)),
- (12, "Rowing inversé", "Tirage", R, 2000, dict(keys=[row(18), row(35)], props=[(60, 44, 72, 44), (66, 44, 66, 96)])),
- (13, "Muscle-up", "Tirage", R, 3200, dict(s=.76, n=16, keys=[K((47, 78), 86, hands=(54, 38), feet=(38, 101), toe=(-4, 4)), K((42, 60), 74, hands=(54, 38), feet=(36, 86), toe=(-4, 4)), K((50, 38), 82, hands=(54, 38), feet=(44, 66), toe=(-3, 5)), K((42, 60), 74, hands=(54, 38), feet=(36, 86), toe=(-4, 4))], props=[(46, 38, 64, 38)], nofloor=1)),
- (14, "Suspension", "Tirage", T, 0, dict(front=True, keys=[K((50, 63), 90, hands=(34, 13), feet=(46, 104), eb=1, kb=-1, toe=(-2, 4))], props=[BAR], nofloor=1)),
- (20, "Squats", "Jambes", R, 2200, dict(keys=[squat_up, squat_dn])),
- (21, "Squats sautés", "Jambes", R, 1900, dict(n=14, keys=[squat_dn, K((49, 42), 88, hands=(40, 38), feet=(50, 81), toe=(4, 6))])),
- (22, "Fentes", "Jambes", R, 2200, dict(keys=[K((48, 58), 90, hands=(51, 54), feet=(69, 93), feet2=(24, 90), toe2=(3, 5)), K((48, 72), 90, hands=(51, 68), feet=(69, 93), feet2=(24, 90), toe2=(3, 5))])),
- (23, "Squat bulgare", "Jambes", R, 2300, dict(keys=[K((49, 57), 86, hands=(52, 53), feet=(60, 93), feet2=(16, 70), toe2=(-6, 2)), K((44, 73), 78, hands=(47, 69), feet=(60, 93), feet2=(16, 70), toe2=(-6, 2))], props=[(4, 75, 24, 75), (6, 75, 6, 96), (22, 75, 22, 96)])),
- (24, "Pistol squat", "Jambes", R, 2600, dict(keys=[K((45, 54), 88, hands=(72, 32), feet=(46, 93), feet2=(66, 87), toe2=(5, -5)), K((32, 78), 54, hands=(74, 55), feet=(46, 93), feet2=(71, 80), toe2=(2, -7))])),
- (25, "Pont fessier", "Jambes", R, 2000, dict(keys=[K((47, 91), 180, hands=(46, 94), feet=(74, 93), head=175, eb=1), K((46, 75), 213, hands=(46, 94), feet=(74, 93), head=175, eb=1)])),
- (26, "Mollets", "Jambes", R, 1600, dict(keys=[K((50, 53), 90, hands=(51, 56), feet=(50, 92), toe=(8, 3)), K((53, 44), 90, hands=(54, 47), feet=(53, 83), toe=(5, 12))])),
- (27, "Chaise", "Jambes", T, 0, dict(keys=[K((31, 72), 90, hands=(48, 66), feet=(51, 93))], props=[(23, 25, 23, 96)])),
- (30, "Gainage", "Gainage", T, 0, dict(keys=[plank((10, 88), 11, (86, 93))])),
- (31, "Gainage latéral", "Gainage", T, 0, dict(keys=[plank((10, 90), 13, (86, 94), hands2=(74, 46))])),
- (32, "Hollow hold", "Gainage", T, 0, dict(keys=[K((51, 91), 162, hp=(150, 27), fp=(14, 40), toe=(6, -3))])),
- (33, "L-sit", "Gainage", T, 0, dict(keys=[K((41, 80), 90, hands=(44, 82), feet=(81, 76), toe=(3, -6))], props=[(37, 83, 52, 83), (39, 83, 39, 96), (50, 83, 50, 96)])),
- (34, "Superman", "Gainage", R, 2200, dict(keys=[K((46, 91), 0, hp=(0, 27), fp=(180, 40), toe=(-6, 1)), K((46, 91), 22, hp=(24, 27), fp=(164, 40), toe=(-6, -1))])),
- (35, "Équilibre", "Gainage", T, 0, dict(keys=[K((50, 41), -90, hands=(50, 94), feet=(50, 2), toe=(1, -5))])),
- (40, "Abdos", "Abdos", R, 2200, dict(keys=[K((50, 91), 176, hrel=(9, -6), feet=(80, 92), eb=1), K((50, 91), 66, hrel=(9, -6), feet=(80, 92), eb=1)])),
- (41, "Relevés de jambes", "Abdos", R, 2400, dict(keys=[K((50, 65), 90, hands=(50, 12), fp=(-90, 34), toe=(3, 5)), K((49, 65), 90, hands=(50, 12), fp=(2, 40), toe=(3, -6))], props=[(38, 11, 62, 11)], nofloor=1)),
- (42, "Relevés de genoux", "Abdos", R, 2000, dict(keys=[K((50, 65), 90, hands=(50, 12), feet=(48, 100), toe=(3, 5)), K((48, 65), 88, hands=(50, 12), feet=(62, 78), toe=(5, 3))], props=[(38, 11, 62, 11)], nofloor=1)),
- (43, "Mountain climbers", "Cardio", T, 900, dict(n=8, keys=[plank((13, 88), 20, (74, 95), feet2=(50, 90), toe2=(4, 4)), dict(plank((13, 88), 20, (74, 95), feet2=(13, 88), toe2=(2, 5)), feet=(50, 90), toe=(4, 4))])),
- (50, "Burpees", "Cardio", R, 3400, dict(n=20, keys=[squat_up, hold_sq, top, hold_sq, K((50, 45), 90, hands=(54, 0), feet=(50, 84), toe=(4, 6), eb=1)])),
- (51, "Jumping jacks", "Cardio", T, 1100, dict(front=True, keys=[K((50, 54), 90, hp=(255, 27), feet=(47, 93), kb=-1), K((50, 56), 90, hp=(110, 27), feet=(33, 92), kb=-1)])),
- (52, "Montées de genoux", "Cardio", T, 800, dict(n=8, keys=[K((49, 54), 88, feet=(60, 68), feet2=(50, 93), hands=(42, 50), hands2=(66, 36), toe=(5, 4)), K((49, 54), 88, feet=(50, 93), feet2=(60, 68), hands=(66, 36), hands2=(42, 50), toe2=(5, 4), toe=(7, 1))])),
- (60, "Course", "Course", T, 760, dict(linear=1, keys=gait(RUN, (49, 53), 80, [(38, 47), (50, 48), (70, 37), (52, 48)]))),
- (61, "Course rapide", "Course", D, 560, dict(linear=1, keys=gait([(70, 84), (49, 93), (21, 82), (38, 68)], (48, 53), 74, [(34, 46), (50, 48), (74, 33), (54, 46)]))),
- (62, "Marche", "Course", T, 1200, dict(linear=1, keys=gait(WALK, (50, 54), 89, [(40, 54), (50, 56), (60, 52), (50, 56)]))),
- (0, "Autre exercice", "Autre", R, 2200, dict(keys=[K((50, 54), 90, hands=(56, 54), feet=(50, 93)), K((50, 54), 90, hands=(62, 30), feet=(50, 93))])),
+ (1, "Push-ups", "Pompes", "Poussée", R, 1800, dict(keys=[top, plank((13, 88), 2, (74, 95))])),
+ (2, "Diamond push-ups", "Pompes diamant", "Poussée", R, 1900, dict(keys=[plank((13, 88), 21, (68, 95)), plank((13, 88), 2, (68, 95))])),
+ (3, "Decline push-ups", "Pompes déclinées", "Poussée", R, 1900, dict(keys=[plank((12, 72), 4, (76, 95)), plank((12, 72), -13, (74, 95))], props=[(2, 79, 20, 79), (4, 79, 4, 96), (18, 79, 18, 96)])),
+ (4, "Pike push-ups", "Pompes piquées", "Poussée", R, 2000, dict(keys=[K((46, 55), -42, hands=(80, 94), feet=(29, 90), toe=(3, 4)), K((50, 58), -52, hands=(80, 94), feet=(29, 90), toe=(3, 4))])),
+ (5, "Dips", "Dips", "Poussée", R, 2000, dict(keys=[K((47, 50), 86, hands=(50, 51), feet=(35, 80), toe=(-4, 5)), K((43, 66), 68, hands=(50, 51), feet=(31, 93), toe=(-6, 2))], props=[(30, 52, 70, 52), (66, 52, 66, 96)])),
+ (6, "Handstand push-ups", "Pompes en équilibre", "Poussée", R, 2200, dict(keys=[K((50, 41), -90, hands=(52, 94), feet=(52, 2), toe=(3, -4)), K((50, 52), -90, hands=(57, 94), feet=(54, 13), toe=(3, -4))], props=[(62, 0, 62, 96)])),
+ (10, "Pull-ups", "Tractions", "Tirage", R, 2200, dict(front=True, keys=[K((50, 63), 90, hands=(34, 13), feet=(46, 104), eb=1, kb=-1, toe=(-2, 4)), K((50, 45), 90, hands=(34, 13), feet=(46, 86), eb=1, kb=-1, toe=(-2, 4))], props=[BAR], nofloor=1)),
+ (11, "Chin-ups", "Tractions supination", "Tirage", R, 2200, dict(keys=[K((49, 65), 88, hands=(56, 12), feet=(36, 95), toe=(-6, 3)), K((45, 47), 82, hands=(56, 12), feet=(32, 77), toe=(-6, 3))], props=[(48, 11, 66, 11)], nofloor=1)),
+ (12, "Inverted rows", "Rowing inversé", "Tirage", R, 2000, dict(keys=[row(18), row(35)], props=[(60, 44, 72, 44), (66, 44, 66, 96)])),
+ (13, "Muscle-ups", "Muscle-up", "Tirage", R, 3200, dict(s=.76, n=16, keys=[K((47, 78), 86, hands=(54, 38), feet=(38, 101), toe=(-4, 4)), K((42, 60), 74, hands=(54, 38), feet=(36, 86), toe=(-4, 4)), K((50, 38), 82, hands=(54, 38), feet=(44, 66), toe=(-3, 5)), K((42, 60), 74, hands=(54, 38), feet=(36, 86), toe=(-4, 4))], props=[(46, 38, 64, 38)], nofloor=1)),
+ (14, "Dead hang", "Suspension", "Tirage", T, 0, dict(front=True, keys=[K((50, 63), 90, hands=(34, 13), feet=(46, 104), eb=1, kb=-1, toe=(-2, 4))], props=[BAR], nofloor=1)),
+ (20, "Squats", "Squats", "Jambes", R, 2200, dict(keys=[squat_up, squat_dn])),
+ (21, "Jump squats", "Squats sautés", "Jambes", R, 1900, dict(n=14, keys=[squat_dn, K((49, 42), 88, hands=(40, 38), feet=(50, 81), toe=(4, 6))])),
+ (22, "Lunges", "Fentes", "Jambes", R, 2200, dict(keys=[K((48, 58), 90, hands=(51, 54), feet=(69, 93), feet2=(24, 90), toe2=(3, 5)), K((48, 72), 90, hands=(51, 68), feet=(69, 93), feet2=(24, 90), toe2=(3, 5))])),
+ (23, "Bulgarian squats", "Squat bulgare", "Jambes", R, 2300, dict(keys=[K((49, 57), 86, hands=(52, 53), feet=(60, 93), feet2=(16, 70), toe2=(-6, 2)), K((44, 73), 78, hands=(47, 69), feet=(60, 93), feet2=(16, 70), toe2=(-6, 2))], props=[(4, 75, 24, 75), (6, 75, 6, 96), (22, 75, 22, 96)])),
+ (24, "Pistol squats", "Pistol squat", "Jambes", R, 2600, dict(keys=[K((45, 54), 88, hands=(72, 32), feet=(46, 93), feet2=(66, 87), toe2=(5, -5)), K((32, 78), 54, hands=(74, 55), feet=(46, 93), feet2=(71, 80), toe2=(2, -7))])),
+ (25, "Glute bridge", "Pont fessier", "Jambes", R, 2000, dict(keys=[K((47, 91), 180, hands=(46, 94), feet=(74, 93), head=175, eb=1), K((46, 75), 213, hands=(46, 94), feet=(74, 93), head=175, eb=1)])),
+ (26, "Calf raises", "Mollets", "Jambes", R, 1600, dict(keys=[K((50, 53), 90, hands=(51, 56), feet=(50, 92), toe=(8, 3)), K((53, 44), 90, hands=(54, 47), feet=(53, 83), toe=(5, 12))])),
+ (27, "Wall sit", "Chaise", "Jambes", T, 0, dict(keys=[K((31, 72), 90, hands=(48, 66), feet=(51, 93))], props=[(23, 25, 23, 96)])),
+ (30, "Plank", "Gainage", "Gainage", T, 0, dict(keys=[plank((10, 88), 11, (86, 93))])),
+ (31, "Side plank", "Gainage latéral", "Gainage", T, 0, dict(keys=[plank((10, 90), 13, (86, 94), hands2=(74, 46))])),
+ (32, "Hollow hold", "Hollow hold", "Gainage", T, 0, dict(keys=[K((51, 91), 162, hp=(150, 27), fp=(14, 40), toe=(6, -3))])),
+ (33, "L-sit", "L-sit", "Gainage", T, 0, dict(keys=[K((41, 80), 90, hands=(44, 82), feet=(81, 76), toe=(3, -6))], props=[(37, 83, 52, 83), (39, 83, 39, 96), (50, 83, 50, 96)])),
+ (34, "Superman", "Superman", "Gainage", R, 2200, dict(keys=[K((46, 91), 0, hp=(0, 27), fp=(180, 40), toe=(-6, 1)), K((46, 91), 22, hp=(24, 27), fp=(164, 40), toe=(-6, -1))])),
+ (35, "Handstand", "Équilibre", "Gainage", T, 0, dict(keys=[K((50, 41), -90, hands=(50, 94), feet=(50, 2), toe=(1, -5))])),
+ (40, "Sit-ups", "Abdos", "Abdos", R, 2200, dict(keys=[K((50, 91), 176, hrel=(9, -6), feet=(80, 92), eb=1), K((50, 91), 66, hrel=(9, -6), feet=(80, 92), eb=1)])),
+ (41, "Leg raises", "Relevés de jambes", "Abdos", R, 2400, dict(keys=[K((50, 65), 90, hands=(50, 12), fp=(-90, 34), toe=(3, 5)), K((49, 65), 90, hands=(50, 12), fp=(2, 40), toe=(3, -6))], props=[(38, 11, 62, 11)], nofloor=1)),
+ (42, "Knee raises", "Relevés de genoux", "Abdos", R, 2000, dict(keys=[K((50, 65), 90, hands=(50, 12), feet=(48, 100), toe=(3, 5)), K((48, 65), 88, hands=(50, 12), feet=(62, 78), toe=(5, 3))], props=[(38, 11, 62, 11)], nofloor=1)),
+ (43, "Mountain climbers", "Mountain climbers", "Cardio", T, 900, dict(n=8, keys=[plank((13, 88), 20, (74, 95), feet2=(50, 90), toe2=(4, 4)), dict(plank((13, 88), 20, (74, 95), feet2=(13, 88), toe2=(2, 5)), feet=(50, 90), toe=(4, 4))])),
+ (50, "Burpees", "Burpees", "Cardio", R, 3400, dict(n=20, keys=[squat_up, hold_sq, top, hold_sq, K((50, 45), 90, hands=(54, 0), feet=(50, 84), toe=(4, 6), eb=1)])),
+ (51, "Jumping jacks", "Jumping jacks", "Cardio", T, 1100, dict(front=True, keys=[K((50, 54), 90, hp=(255, 27), feet=(47, 93), kb=-1), K((50, 56), 90, hp=(110, 27), feet=(33, 92), kb=-1)])),
+ (52, "High knees", "Montées de genoux", "Cardio", T, 800, dict(n=8, keys=[K((49, 54), 88, feet=(60, 68), feet2=(50, 93), hands=(42, 50), hands2=(66, 36), toe=(5, 4)), K((49, 54), 88, feet=(50, 93), feet2=(60, 68), hands=(66, 36), hands2=(42, 50), toe2=(5, 4), toe=(7, 1))])),
+ (60, "Run", "Course", "Course", T, 760, dict(linear=1, keys=gait(RUN, (49, 53), 80, [(38, 47), (50, 48), (70, 37), (52, 48)]))),
+ (61, "Fast run", "Course rapide", "Course", D, 560, dict(linear=1, keys=gait([(70, 84), (49, 93), (21, 82), (38, 68)], (48, 53), 74, [(34, 46), (50, 48), (74, 33), (54, 46)]))),
+ (62, "Walk", "Marche", "Course", T, 1200, dict(linear=1, keys=gait(WALK, (50, 54), 89, [(40, 54), (50, 56), (60, 52), (50, 56)]))),
+ (0, "Other exercise", "Autre exercice", "Autre", R, 2200, dict(keys=[K((50, 54), 90, hands=(56, 54), feet=(50, 93)), K((50, 54), 90, hands=(62, 30), feet=(50, 93))])),
 ]
 
 def main():
     cat = []
     c = ['// Généré par tools/gen_exercises.py. Ne pas modifier à la main.', '#pragma once', '#include "exercises.h"', '']
     table = []
-    for id_, name, group, mode, period, e in EX:
+    for id_, name, fr_name, group, mode, period, e in EX:
         fr = frames(e); props = list(e.get('props', [])) + ([] if e.get('nofloor') else [FLOOR])
-        cat.append(dict(id=id_, name=name, group=group, mode=mode, period=period, front=bool(e.get('front')), scale=e.get('s', 1), props=props, frames=fr))
+        cat.append(dict(id=id_, name=name, fr=fr_name, group=GROUPS[group], groupFr=group, mode=mode, period=period, front=bool(e.get('front')), scale=e.get('s', 1), props=props, frames=fr))
         c.append('static const int8_t F%d[][FIG_COORDS] = {%s};' % (id_, ','.join('{%s}' % ','.join(map(str, f)) for f in fr)))
         c.append('static const int8_t P%d[][4] = {%s};' % (id_, ','.join('{%d,%d,%d,%d}' % p for p in props)))
-        table.append('  {%d, "%s", %d, %d, %d, %d, %d, %d, F%d, P%d},' % (id_, name, group == 'Course', bool(e.get('front')), round(7 * e.get('s', 1)), len(fr), len(props), period, id_, id_))
+        table.append('  {%d, "%s", "%s", %d, %d, %d, %d, %d, %d, F%d, P%d},' % (id_, name, fr_name, group == 'Course', bool(e.get('front')), round(7 * e.get('s', 1)), len(fr), len(props), period, id_, id_))
     c += ['', 'static const Exercise EXERCISES[] = {'] + table + ['};', '']
     open(f'{ROOT}/src/c/exercises_data.h', 'w').write('\n'.join(c))
     json.dump(cat, open(f'{ROOT}/config/exercises.json', 'w'), ensure_ascii=False, separators=(',', ':'))

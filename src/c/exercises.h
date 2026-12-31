@@ -6,7 +6,7 @@
 
 typedef struct {
   uint8_t id;
-  const char *name;
+  const char *name, *name_fr;
   uint8_t cardio;       // course / marche
   uint8_t front;        // vu de face : les deux côtés ont la même couleur
   uint8_t head_r;

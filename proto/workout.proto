@@ -24,6 +24,7 @@ message Program {
   string name = 1;
   repeated Block blocks = 2;
 }
+enum Language { EN = 0; FR = 1; }
 enum Theme { NIGHT = 0; DAY = 1; SYSTEM = 2; }
 enum DarkMode { DARK_OFF = 0; DARK_ON = 1; DARK_SCHEDULED = 2; }
 enum Figure { MAN = 0; WOMAN = 1; PICTO = 2; MANNEQUIN = 3; ROBOT = 4; BEAR = 5; }
@@ -41,6 +42,7 @@ message Settings {
   uint32 dark_from = 10;        // minutes depuis minuit, si DARK_SCHEDULED
   uint32 dark_to = 11;
   Figure figure = 12;           // personnage des animations
+  Language language = 13;
 }
 
 // ------------------------------------------------------------ journal de séance

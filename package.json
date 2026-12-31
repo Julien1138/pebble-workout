@@ -1,7 +1,7 @@
 {
   "name": "pebble-workout",
   "author": "Julien",
-  "version": "0.3.1",
+  "version": "0.4.0",
   "license": "MIT",
   "keywords": ["pebble-app"],
   "private": true,
@@ -16,9 +16,9 @@
     "messageKeys": ["PB"],
     "capabilities": ["health", "location", "configurable"],
     "usesPermissions": [
-      { "name": "Health", "reason": "Pour suivre le cœur, les pas et la distance pendant la séance", "required": true },
-      { "name": "Location", "reason": "Pour enregistrer la trace GPS des courses", "required": false },
-      { "name": "ReadWatchSettings", "reason": "Pour suivre le mode sombre de la montre", "required": false }
+      { "name": "Health", "reason": "To follow your heart rate, steps and distance during the workout", "required": true },
+      { "name": "Location", "reason": "To record the GPS track of your runs", "required": false },
+      { "name": "ReadWatchSettings", "reason": "To follow the dark mode of the watch", "required": false }
     ],
     "resources": { "media": [
       { "type": "bitmap", "name": "MENU_ICON", "file": "images/menu_icon.png", "menuIcon": true }
