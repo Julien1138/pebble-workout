@@ -9,7 +9,7 @@ Chaque exigence a un numéro stable et un statut :
 - **Reporté** : prévu, mais pas dans la première version.
 - **Abandonné** : écarté par Julien.
 
-La colonne « Réalisé » dit ce que la version 0.4.1 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
+La colonne « Réalisé » dit ce que la version 0.5.0 contient. Elle a tourné dans l'émulateur, pas encore sur une vraie montre. Les écrans et le schéma d'architecture sont dans le [document à valider](https://claude.ai/artifact/JXS5Jf17gjb9NjNQKjBNzy).
 
 ## 1. Programmes
 
@@ -49,11 +49,13 @@ La colonne « Réalisé » dit ce que la version 0.4.1 contient. Elle a tourné 
 
 | N° | Exigence | Statut | Réalisé |
 |---|---|---|---|
-| ECR-1 | Chaque exercice a une animation, avec des personnages différents de ceux de Grease the Groove. | Demandé | Oui, 35 mouvements |
+| ECR-1 | Chaque exercice a une animation, avec des personnages différents de ceux de Grease the Groove. | Demandé | Oui, 38 mouvements |
 | ECR-7 | Le personnage se choisit dans les réglages : athlète homme, athlète femme, pictogramme, mannequin, robot ou gros nounours. | Demandé | Oui |
 | ECR-8 | Le personnage par défaut est l'athlète homme. | À valider | Oui |
 | ECR-9 | L'application et sa page de réglages sont en anglais par défaut. | Demandé | Oui |
 | ECR-10 | Le français reste disponible, à choisir dans les réglages. Les noms des exercices et des programmes d'exemple suivent la langue. | À valider | Oui |
+| ECR-11 | Le catalogue contient le bateau, le twist russe et le sit-up en chaise. | Demandé | Oui |
+| ECR-12 | Julien valide chaque nouvelle animation avant qu'elle soit codée. | Demandé | Oui |
 | ECR-2 | Le rôle de chaque bouton est indiqué par une icône placée en face de lui. | Demandé | Oui |
 | ECR-4 | La bande des icônes est étroite : 20 pixels au lieu de 34 sur la Time 2. | Demandé, largeur à valider | Oui |
 | ECR-3 | L'affichage a trois modes au choix dans les réglages : jour (fond blanc), nuit (fond noir) et système. | Demandé | Oui |
@@ -140,3 +142,4 @@ Ils sont définis dans `proto/workout.proto`. La montre envoie `ToPhone` (blocs 
 | 31 décembre 2026, version 0.3.1 | L'app s'appelle désormais « Workout builder », car d'autres apps du store portent un nom proche de « Workout ». |
 | 31 décembre 2026, version 0.4.0 | Anglais par défaut sur la montre, dans les réglages et sur la fiche du store. Français au choix. Mise en ligne sur le store le même jour. |
 | 31 décembre 2026, version 0.4.1 | Enregistrement automatique, après la perte de deux programmes. Un « % » dans un nom ne fait plus échouer l'enregistrement. |
+| 31 décembre 2026, version 0.5.0 | Trois exercices ajoutés, et animations des burpees, des jumping jacks et du gainage latéral refaites, toutes validées par Julien. |

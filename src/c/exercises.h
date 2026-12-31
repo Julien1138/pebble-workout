@@ -14,6 +14,7 @@ typedef struct {
   uint16_t period_ms;   // 0 = position tenue
   const int8_t (*frames)[FIG_COORDS];
   const int8_t (*props)[4];
+  const int8_t *turn;   // rotation du buste en degrés, une par image (> 0 : vers nous), ou NULL
 } Exercise;
 
 const Exercise *exercise_get(uint8_t id);

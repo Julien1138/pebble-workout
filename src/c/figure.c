@@ -10,8 +10,11 @@ typedef struct { int32_t x, y; } V;  // positions en 1/16 de pixel, directions s
 static V J[FIG_COORDS / 2];          // articulations, dans l'ordre de exercises.h
 static GContext *C;
 static int s_k;                      // taille du personnage : pixels par unité, sur 256
-static int s_ox, s_oh;               // largeur des épaules et des hanches vues de face
-static bool s_front;
+static int s_ox, s_oh;               // demi-largeur visible des épaules et des hanches
+static int s_wide;                   // buste vu de profil (0) à vu de face (100)
+static enum { SIDE, FRONT, BACK } s_view;
+static bool s_day;
+static int s_floor;
 
 #define HEX(c) GColorFromHEX(c)
 #define SKIN HEX(0xFFAA55)
@@ -63,96 +66,113 @@ static void taper(V a, V b, int wa, int wb, GColor c) {
   disc_px(a, W(wa) / 2, c);
   disc_px(b, W(wb) / 2, c);
 }
-static int sign(int v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
-static V shoulder(int b) {
-  V v = J[1];
-  if (s_front) { v.x += s_ox * sign(J[b].x - v.x); v.y += 16; }
-  return v;
+// Épaules et hanches s'écartent du buste, perpendiculairement à son axe.
+static V aside(V v, int w) {
+  V u = dir(J[2], J[1]);
+  return (V){v.x + u.y * w / 256, v.y - u.x * w / 256};
 }
-static V hip(int b) {
-  V v = J[2];
-  if (s_front) { int s = sign(J[b + 2].x - v.x); v.x += s_oh * (s ? s : b > 5 ? 1 : -1); }
-  return v;
-}
+static V shoulder(int b) { return aside(J[1], b > 5 ? -s_ox : s_ox); }
+static V hip(int b) { return aside(J[2], b > 5 ? -s_oh : s_oh); }
+static int wide(int side, int front) { return side + (front - side) * s_wide / 100; }
+
+// Un personnage : ses deux bras (b = 3 ou 8), ses deux jambes, son buste et sa tête.
+typedef struct {
+  void (*arm)(int b, bool far);
+  void (*leg)(int b, bool far);
+  void (*body)(void);
+  void (*head)(void);
+} Style;
 
 /* ---- athlètes */
 static void face(GColor hair) {
   V h = dir(J[1], J[0]), v = {-h.y, h.x}, o = J[0];
-  disc(add(o, h, 15, v, s_front ? 0 : -15), 75, hair);
-  disc(s_front ? along(o, h, -15) : add(o, h, -10, v, 15), 60, SKIN);
-  if (!s_front) disc(add(o, h, -10, v, 75), 15, SKIN);
+  disc(add(o, h, 15, v, s_view == SIDE ? -15 : 0), 75, hair);
+  if (s_view == BACK) return;
+  disc(s_view == FRONT ? along(o, h, -15) : add(o, h, -10, v, 15), 60, SKIN);
+  if (s_view == SIDE) disc(add(o, h, -10, v, 75), 15, SKIN);
 }
 typedef struct { GColor skin, top, leg, shoe; } Wear;
 
-static void man_leg(int b, const Wear *w) {
+static Wear man_wear(bool far) {
+  return far ? (Wear){HEX(0xAA5500), HEX(0xAA0000), s_day ? HEX(0x000055) : HEX(0x0055AA), HEX(0xAAAAAA)}
+             : (Wear){SKIN, HEX(0xFF5500), HEX(0x0055AA), s_day ? HEX(0x555555) : GColorWhite};
+}
+static void man_leg(int b, bool far) {
+  Wear c = man_wear(far), *w = &c;
   V h = hip(b);
   taper(h, J[b + 2], 90, 70, w->skin);
   taper(J[b + 2], J[b + 3], 70, 45, w->skin);
   taper(h, mix(h, J[b + 2], 62), 100, 90, w->leg);
   line(J[b + 3], J[b + 4], 50, w->shoe);
 }
-static void man_arm(int b, const Wear *w) {
+static void man_arm(int b, bool far) {
+  Wear c = man_wear(far), *w = &c;
   V a = shoulder(b);
   taper(a, J[b], 60, 50, w->skin);
   taper(J[b], J[b + 1], 50, 40, w->skin);
   taper(a, mix(a, J[b], 45), 70, 65, w->top);
   disc(J[b + 1], 27, w->skin);
 }
-static void man(bool day) {
-  Wear n = {SKIN, HEX(0xFF5500), HEX(0x0055AA), day ? HEX(0x555555) : GColorWhite};
-  Wear f = {HEX(0xAA5500), HEX(0xAA0000), day ? HEX(0x000055) : HEX(0x0055AA), HEX(0xAAAAAA)};
-  if (s_front) f = n;
-  man_arm(8, &f); man_leg(8, &f); man_leg(3, &n);
+static void man_body(void) {
   line(J[1], mix(J[1], J[0], 60), 50, SKIN);
-  taper(along(J[1], dir(J[1], J[2]), 20), J[2], s_front ? 140 : 110, 90, n.top);
-  if (s_front) man_arm(3, &n);
-  face(day ? HEX(0x550000) : HEX(0xAA5500));
-  if (!s_front) man_arm(3, &n);
+  taper(along(J[1], dir(J[1], J[2]), 20), J[2], wide(110, 140), 90, man_wear(false).top);
 }
+static void man_head(void) { face(s_day ? HEX(0x550000) : HEX(0xAA5500)); }
 
-static void woman_leg(int b, const Wear *w) {
+static Wear woman_wear(bool far) {
+  GColor violet = HEX(0xAA55FF), indigo = HEX(0x5500AA);
+  return far ? (Wear){HEX(0xAA5500), HEX(0xAA0055), s_day ? violet : indigo, HEX(0xAAAAAA)}
+             : (Wear){SKIN, HEX(0xFF0055), s_day ? indigo : violet, s_day ? HEX(0x555555) : GColorWhite};
+}
+static void woman_leg(int b, bool far) {
+  Wear c = woman_wear(far), *w = &c;
   taper(hip(b), J[b + 2], 100, 70, w->leg);
   taper(J[b + 2], J[b + 3], 70, 45, w->leg);
   line(J[b + 3], J[b + 4], 50, w->shoe);
 }
-static void woman_arm(int b, const Wear *w) {
+static void woman_arm(int b, bool far) {
+  Wear c = woman_wear(far), *w = &c;
   taper(shoulder(b), J[b], 50, 40, w->skin);
   taper(J[b], J[b + 1], 40, 35, w->skin);
   disc(J[b + 1], 25, w->skin);
 }
-static void woman(bool day) {
-  GColor violet = HEX(0xAA55FF), indigo = HEX(0x5500AA), hair = day ? HEX(0x550000) : HEX(0xAA5500);
-  Wear n = {SKIN, HEX(0xFF0055), day ? indigo : violet, day ? HEX(0x555555) : GColorWhite};
-  Wear f = {HEX(0xAA5500), HEX(0xAA0055), day ? violet : indigo, HEX(0xAAAAAA)};
-  if (s_front) f = n;
-  woman_arm(8, &f); woman_leg(8, &f); woman_leg(3, &n);
+static void woman_body(void) {
+  Wear n = woman_wear(false);
   V u = dir(J[1], J[2]), m = mix(J[1], J[2], 62);
   line(J[1], mix(J[1], J[0], 60), 40, SKIN);
   taper(m, J[2], 70, 90, SKIN);
   taper(mix(J[1], J[2], 90), J[2], 85, 100, n.leg);
-  taper(along(J[1], u, 20), m, s_front ? 120 : 90, 75, n.top);
-  if (s_front) woman_arm(3, &n);
+  taper(along(J[1], u, 20), m, wide(90, 120), 75, n.top);
+}
+static V above_floor(V v) { int y = s_floor - W(25); if (v.y > y) v.y = y; return v; }
+static void woman_head(void) {
+  GColor hair = s_day ? HEX(0x550000) : HEX(0xAA5500);
   V h = dir(J[1], J[0]), v = {-h.y, h.x}, down = {0, 256};   // la queue de cheval pend toujours vers le bas
-  V a = add(J[0], h, 30, v, -60), b = add(a, v, -50, down, 30), c = add(b, v, -10, down, 90);
+  bool back = s_view == BACK;
+  V a = add(J[0], h, 30, v, back ? 0 : -60);
+  V b = back ? along(a, h, -50) : add(a, v, -50, down, 30), c = back ? along(a, h, -140) : add(b, v, -10, down, 90);
+  b = above_floor(b); c = above_floor(c);
+  if (back) face(hair);
   line(a, b, 40, hair);
   taper(b, c, 50, 20, hair);
-  face(hair);
-  disc(a, 16, n.top);
-  if (!s_front) woman_arm(3, &n);
+  if (!back) face(hair);
+  disc(a, 16, woman_wear(false).top);
 }
 
 /* ---- pictogramme */
-static void picto_limb(int b, GColor c) {
+static GColor picto_color(bool far) {
+  return far ? (s_day ? HEX(0x55AAFF) : HEX(0x00AAAA)) : (s_day ? HEX(0x0055AA) : HEX(0x55FFFF));
+}
+static void picto_arm(int b, bool far) {
+  GColor c = picto_color(far);
   line(shoulder(b), J[b], 70, c); line(J[b], J[b + 1], 60, c);
+}
+static void picto_leg(int b, bool far) {
+  GColor c = picto_color(far);
   line(hip(b), J[b + 2], 90, c); line(J[b + 2], J[b + 3], 70, c); line(J[b + 3], J[b + 4], 50, c);
 }
-static void picto(bool day) {
-  GColor c = day ? HEX(0x0055AA) : HEX(0x55FFFF), f = day ? HEX(0x55AAFF) : HEX(0x00AAAA);
-  picto_limb(8, s_front ? c : f);
-  picto_limb(3, c);
-  taper(s_front ? along(J[1], dir(J[1], J[2]), 40) : J[1], J[2], s_front ? 190 : 110, s_front ? 140 : 90, c);
-  disc(along(J[0], dir(J[1], J[0]), 20), 65, c);
-}
+static void picto_body(void) { taper(along(J[1], dir(J[1], J[2]), wide(0, 40)), J[2], wide(110, 190), wide(90, 140), picto_color(false)); }
+static void picto_head(void) { disc(along(J[0], dir(J[1], J[0]), 20), 65, picto_color(false)); }
 
 /* ---- mannequin de dessin */
 static void wood(V a, V b, int wa, int wb, GColor c) {  // un segment en fuseau, séparé de ses voisins
@@ -164,88 +184,117 @@ static void wood(V a, V b, int wa, int wb, GColor c) {  // un segment en fuseau,
   taper(p, m, wa * 6 / 10, wa, c);
   taper(m, q, wa, wb, c);
 }
-static void wood_limb(int b, GColor c, GColor joint) {
+static GColor wood_color(bool far) { return far != s_day ? HEX(0xAA5500) : SKIN; }
+static GColor joint_color(void) { return s_day ? HEX(0x550000) : HEX(0xFFFFAA); }
+static void wood_arm(int b, bool far) {
+  GColor c = wood_color(far);
   wood(shoulder(b), J[b], 65, 40, c); wood(J[b], J[b + 1], 55, 30, c);
+  disc(J[b], 24, joint_color()); disc(J[b + 1], 24, c);
+}
+static void wood_leg(int b, bool far) {
+  GColor c = wood_color(far);
   wood(hip(b), J[b + 2], 90, 50, c); wood(J[b + 2], J[b + 3], 70, 35, c);
   line(J[b + 3], J[b + 4], 45, c);
-  disc(J[b], 24, joint); disc(J[b + 2], 24, joint); disc(J[b + 1], 24, c);
+  disc(J[b + 2], 24, joint_color());
 }
-static void mannequin(bool day) {
-  GColor c = day ? HEX(0xAA5500) : SKIN, f = day ? SKIN : HEX(0xAA5500), joint = day ? HEX(0x550000) : HEX(0xFFFFAA);
-  wood_limb(8, s_front ? c : f, joint);
-  V u = dir(J[1], J[2]), m = mix(J[1], J[2], 55), h = dir(J[1], J[0]);
-  taper(along(J[1], u, 30), m, s_front ? 140 : 120, 80, c);
+static void wood_body(void) {
+  GColor c = wood_color(false);
+  V u = dir(J[1], J[2]), m = mix(J[1], J[2], 55);
+  taper(along(J[1], u, 30), m, wide(120, 140), 80, c);
   taper(along(J[2], u, -30), J[2], 90, 100, c);
-  disc(along(m, u, 15), 30, joint);
-  wood_limb(3, c, joint);
-  disc(J[1], 26, joint);
-  taper(along(J[0], h, -25), along(J[0], h, 25), 90, 120, c);
+  disc(along(m, u, 15), 30, joint_color());
+}
+static void wood_head(void) {
+  V h = dir(J[1], J[0]);
+  disc(J[1], 26, joint_color());
+  taper(along(J[0], h, -25), along(J[0], h, 25), 90, 120, wood_color(false));
 }
 
 /* ---- robot */
-static void robot_limb(int b, GColor metal, GColor paint) {
-  line(shoulder(b), J[b], 40, metal); line(J[b], J[b + 1], 60, paint);
-  line(hip(b), J[b + 2], 50, metal); line(J[b + 2], J[b + 3], 80, paint); line(J[b + 3], J[b + 4], 60, metal);
-  disc(J[b], 28, metal); disc(J[b + 2], 34, metal);
+#define LIGHT HEX(0xFFAA00)
+static GColor metal(bool far) { return far != s_day ? HEX(0x555555) : HEX(0xAAAAAA); }
+static GColor paint(bool far) { return far != s_day ? HEX(0x0055AA) : HEX(0x55AAFF); }
+static void robot_arm(int b, bool far) {
+  line(shoulder(b), J[b], 40, metal(far)); line(J[b], J[b + 1], 60, paint(far));
+  disc(J[b], 28, metal(far));
+}
+static void robot_leg(int b, bool far) {
+  line(hip(b), J[b + 2], 50, metal(far)); line(J[b + 2], J[b + 3], 80, paint(far)); line(J[b + 3], J[b + 4], 60, metal(far));
+  disc(J[b + 2], 34, metal(far));
 }
 static void plate(V o, V u, V v, int u0, int u1, int v0, int v1, GColor c) {
   quad(add(o, u, u0, v, v0), add(o, u, u1, v, v0), add(o, u, u1, v, v1), add(o, u, u0, v, v1), c);
 }
-static void robot(bool day) {
-  GColor metal = day ? HEX(0x555555) : HEX(0xAAAAAA), dark = day ? HEX(0xAAAAAA) : HEX(0x555555);
-  GColor paint = day ? HEX(0x0055AA) : HEX(0x55AAFF), far = day ? HEX(0x55AAFF) : HEX(0x0055AA), light = HEX(0xFFAA00);
-  robot_limb(8, s_front ? metal : dark, s_front ? paint : far);
+static void robot_body(void) {
   V u = dir(J[2], J[1]), n = {-u.y, u.x};
-  int w = s_front ? 90 : 70, l = dist(J[1], J[2]) * 160 / s_k;
-  plate(J[2], u, n, -40, 60, w * 7 / 10, -w * 7 / 10, metal);
-  if (s_front) robot_limb(3, metal, paint);
-  plate(J[2], u, n, 60, l + 30, w, -w, paint);
-  disc(add(J[2], u, l * 66 / 100, n, s_front ? -30 : -20), 24, light);
+  int w = wide(70, 90), l = dist(J[1], J[2]) * 160 / s_k;
+  plate(J[2], u, n, -40, 60, w * 7 / 10, -w * 7 / 10, metal(false));
+  plate(J[2], u, n, 60, l + 30, w, -w, paint(false));
+  if (s_view != BACK) disc(add(J[2], u, l * 66 / 100, n, -wide(20, 30)), 24, LIGHT);
+}
+static void robot_head(void) {
   V h = dir(J[1], J[0]), v = {-h.y, h.x}, o = J[0];
-  line(along(o, h, 60), along(o, h, 110), 20, metal);
+  line(along(o, h, 60), along(o, h, 110), 20, metal(false));
   disc(along(o, h, 115), 22, HEX(0xFF5500));
-  plate(o, h, v, -60, 70, -75, 75, metal);
-  plate(o, h, v, -10, 40, s_front ? -50 : 0, s_front ? 50 : 75, GColorBlack);
-  if (s_front) {
-    disc(add(o, h, 15, v, -26), 16, light);
-    disc(add(o, h, 15, v, 26), 16, light);
+  plate(o, h, v, -60, 70, -75, 75, metal(false));
+  if (s_view == BACK) return;
+  plate(o, h, v, -10, 40, s_view == FRONT ? -50 : 0, s_view == FRONT ? 50 : 75, GColorBlack);
+  if (s_view == FRONT) {
+    disc(add(o, h, 15, v, -26), 16, LIGHT);
+    disc(add(o, h, 15, v, 26), 16, LIGHT);
   } else {
-    disc(add(o, h, 15, v, 40), 18, light);
-    robot_limb(3, metal, paint);
+    disc(add(o, h, 15, v, 40), 18, LIGHT);
   }
 }
 
 /* ---- gros nounours */
-static void bear_limb(int b, GColor fur, GColor paw) {
+#define FUR HEX(0xAA5500)
+#define FUR_FAR HEX(0x550000)
+static void bear_leg(int b, bool far) {
+  GColor fur = far ? FUR_FAR : FUR;
   line(hip(b), J[b + 2], 140, fur); line(J[b + 2], J[b + 3], 120, fur); line(J[b + 3], J[b + 4], 90, fur);
-  disc(J[b + 4], 30, paw);
-  line(shoulder(b), J[b], 100, fur); line(J[b], J[b + 1], 90, fur);
-  disc(J[b + 1], 30, paw);
+  disc(J[b + 4], 30, far ? FUR : SKIN);
 }
-static void bear(bool day) {
-  GColor fur = HEX(0xAA5500), far = HEX(0x550000), light = SKIN;
-  V h = dir(J[1], J[0]), v = {-h.y, h.x}, o = along(J[0], h, 10), u = dir(J[1], J[2]), n = {u.y, -u.x};
-  if (s_front) { bear_limb(8, fur, light); bear_limb(3, fur, light); } else bear_limb(8, far, fur);
-  taper(along(J[1], u, 50), along(J[2], u, -30), 170, 220, fur);
-  int q = s_front ? 0 : 45;
-  taper(add(J[1], u, 90, n, q), add(J[2], u, -40, n, q), s_front ? 100 : 70, s_front ? 140 : 110, light);
-  for (int z = -1; z <= (s_front ? 1 : -1); z += 2) {
-    V ear = add(o, h, 80, v, z * (s_front ? 80 : 50));
-    disc(ear, 40, fur); disc(ear, 20, light);
+static void bear_arm(int b, bool far) {
+  GColor fur = far ? FUR_FAR : FUR;
+  line(shoulder(b), J[b], 100, fur); line(J[b], J[b + 1], 90, fur);
+  disc(J[b + 1], 30, far ? FUR : SKIN);
+}
+static void bear_body(void) {
+  V u = dir(J[1], J[2]), n = {u.y, -u.x};
+  taper(along(J[1], u, 50), along(J[2], u, -30), 170, 220, FUR);
+  if (s_view == BACK) return;
+  int q = wide(45, 0);
+  taper(add(J[1], u, 90, n, q), add(J[2], u, -40, n, q), wide(70, 100), wide(110, 140), SKIN);
+}
+static void bear_head(void) {
+  V h = dir(J[1], J[0]), v = {-h.y, h.x}, o = along(J[0], h, 10);
+  for (int z = -1; z <= (s_view == SIDE ? -1 : 1); z += 2) {
+    V ear = add(o, h, 80, v, z * (s_view == SIDE ? 50 : 80));
+    disc(ear, 40, FUR);
+    if (s_view != BACK) disc(ear, 20, SKIN);
   }
-  disc(o, 105, fur);
-  if (s_front) {
-    disc(along(o, h, -35), 45, light);
+  disc(o, 105, FUR);
+  if (s_view == FRONT) {
+    disc(along(o, h, -35), 45, SKIN);
     disc(along(o, h, -20), 18, GColorBlack);
     disc(add(o, h, 25, v, -40), 14, GColorBlack);
     disc(add(o, h, 25, v, 40), 14, GColorBlack);
-  } else {
-    disc(add(o, h, -25, v, 80), 45, light);
-    disc(add(o, h, -15, v, 115), 20, day ? GColorBlack : far);
+  } else if (s_view == SIDE) {
+    disc(add(o, h, -25, v, 80), 45, SKIN);
+    disc(add(o, h, -15, v, 115), 20, s_day ? GColorBlack : FUR_FAR);
     disc(add(o, h, 30, v, 50), 15, GColorBlack);
-    bear_limb(3, fur, light);
   }
 }
+
+static const Style STYLES[] = {
+  [workout_Figure_MAN] = {man_arm, man_leg, man_body, man_head},
+  [workout_Figure_WOMAN] = {woman_arm, woman_leg, woman_body, woman_head},
+  [workout_Figure_PICTO] = {picto_arm, picto_leg, picto_body, picto_head},
+  [workout_Figure_MANNEQUIN] = {wood_arm, wood_leg, wood_body, wood_head},
+  [workout_Figure_ROBOT] = {robot_arm, robot_leg, robot_body, robot_head},
+  [workout_Figure_BEAR] = {bear_arm, bear_leg, bear_body, bear_head},
+};
 
 void figure_draw(GContext *ctx, GRect box, const Exercise *e, uint32_t elapsed_ms) {
   int i = 0, j = 0, t = 0;
@@ -273,16 +322,33 @@ void figure_draw(GContext *ctx, GRect box, const Exercise *e, uint32_t elapsed_m
   }
   C = ctx;
   s_k = e->head_r * box.size.w * 256 / 700;
-  s_front = e->front;
-  s_ox = W(60);
-  s_oh = W(40);
-  bool day = gcolor_equal(T.bg, GColorWhite);
-  switch (g_settings.figure) {
-    case workout_Figure_WOMAN: woman(day); break;
-    case workout_Figure_PICTO: picto(day); break;
-    case workout_Figure_MANNEQUIN: mannequin(day); break;
-    case workout_Figure_ROBOT: robot(day); break;
-    case workout_Figure_BEAR: bear(day); break;
-    default: man(day); break;
+  s_day = gcolor_equal(T.bg, GColorWhite);
+  s_floor = box.origin.y * 16 + box.size.h * 95 * 16 / 100;
+  const Style *z = &STYLES[(unsigned)g_settings.figure < ARRAY_LENGTH(STYLES) ? g_settings.figure : 0];
+
+  if (!e->turn) {
+    bool front = e->front;
+    s_view = front ? FRONT : SIDE;
+    s_wide = front ? 100 : 0;
+    s_ox = front ? W(60) : 0;
+    s_oh = front ? W(40) : 0;
+    z->arm(8, !front); z->leg(8, !front); z->leg(3, false);
+    z->body();
+    if (front) { z->arm(3, false); z->head(); } else { z->head(); z->arm(3, false); }
+    return;
   }
+  // Rotation du buste : vers nous les bras passent devant, à l'opposé ils passent derrière.
+  int turn = e->turn[i] + (e->turn[j] - e->turn[i]) * t / 64;
+  int32_t sine = sin_lookup(turn * TRIG_MAX_ANGLE / 360);
+  s_view = turn > 30 ? FRONT : turn < -30 ? BACK : SIDE;
+  s_wide = (sine < 0 ? -sine : sine) * 100 / TRIG_MAX_RATIO;
+  s_ox = W(60) * sine / TRIG_MAX_RATIO;
+  s_oh = 0;
+  if (turn <= 20) z->arm(8, true);
+  if (turn < -20) z->arm(3, false);
+  z->leg(8, true); z->leg(3, false);
+  z->body();
+  z->head();
+  if (turn > 20) z->arm(8, false);
+  if (turn >= -20) z->arm(3, false);
 }
