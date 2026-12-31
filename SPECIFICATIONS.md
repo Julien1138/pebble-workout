@@ -143,4 +143,4 @@ Ils sont définis dans `proto/workout.proto`. La montre envoie `ToPhone` (blocs 
 | 31 décembre 2026, version 0.4.0 | Anglais par défaut sur la montre, dans les réglages et sur la fiche du store. Français au choix. Mise en ligne sur le store le même jour. |
 | 31 décembre 2026, version 0.4.1 | Enregistrement automatique, après la perte de deux programmes. Un « % » dans un nom ne fait plus échouer l'enregistrement. |
 | 31 décembre 2026, version 0.5.0 | Trois exercices ajoutés, et animations des burpees, des jumping jacks et du gainage latéral refaites, toutes validées par Julien. Mise en ligne sur le store le même jour. |
-| 1er janvier 2027, version 0.5.1 | Icône noire dans la liste des apps de la montre : la blanche se confondait avec le fond. |
+| 31 décembre 2026, version 0.5.1 | Icône noire dans la liste des apps de la montre : la blanche se confondait avec le fond. |
